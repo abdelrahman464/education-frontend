@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { getAdminToken, getStudentToken } from './auth/storage'
 import AdminHomePage from './pages/admin/AdminHomePage'
@@ -7,6 +7,8 @@ import AdminLoginPage from './pages/admin/AdminLoginPage'
 import ComingSoonPage from './pages/admin/ComingSoonPage'
 import GroupsPage from './pages/admin/GroupsPage'
 import StudentsPage from './pages/admin/StudentsPage'
+
+const AdminViewerPage = lazy(() => import('./pages/admin/AdminViewerPage'))
 import GroupLoginPage from './pages/GroupLoginPage'
 import LandingPage from './pages/LandingPage'
 import StudentHomePage from './pages/StudentHomePage'
@@ -50,6 +52,14 @@ export default function App() {
         <Route index element={<AdminHomePage />} />
         <Route path="groups" element={<GroupsPage />} />
         <Route path="students" element={<StudentsPage />} />
+        <Route
+          path="viewer"
+          element={
+            <Suspense fallback={<p>جاري تحميل العارض...</p>}>
+              <AdminViewerPage />
+            </Suspense>
+          }
+        />
         <Route path="lessons" element={<ComingSoonPage title="الدروس" />} />
         <Route path="questions" element={<ComingSoonPage title="بنك الأسئلة" />} />
         <Route path="results" element={<ComingSoonPage title="النتائج" />} />

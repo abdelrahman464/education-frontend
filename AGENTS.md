@@ -56,6 +56,7 @@ npm test
 
 - [x] 1. Scaffold both projects, Docker Compose, auth, groups, students
 - [ ] 2. Square pyramid 3D viewer to the full quality bar. Wait for approval.
+  - Implemented for review at `/admin/viewer`. Cross-section is deferred until the other viewer items are approved.
 - [ ] 3. Lessons, video mode, student home and progress
 - [ ] 4. All remaining shapes, in small batches, stopping after each batch
 - [ ] 5. Quiz, question sets and results

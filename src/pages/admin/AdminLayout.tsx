@@ -5,6 +5,7 @@ const links = [
   { to: '/admin', label: 'الرئيسية', end: true },
   { to: '/admin/groups', label: 'المجموعات' },
   { to: '/admin/students', label: 'الطلاب' },
+  { to: '/admin/viewer', label: 'معاينة الهرم' },
   { to: '/admin/lessons', label: 'الدروس' },
   { to: '/admin/questions', label: 'بنك الأسئلة' },
   { to: '/admin/results', label: 'النتائج' },
