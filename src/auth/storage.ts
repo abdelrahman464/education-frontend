@@ -1,6 +1,7 @@
 const ADMIN_KEY = 'sg_admin_token'
 const STUDENT_KEY = 'sg_student_token'
 const STUDENT_GROUP_KEY = 'sg_student_group'
+const PENDING_LESSON_KEY = 'sg_pending_lesson'
 
 export function getAdminToken() {
   return localStorage.getItem(ADMIN_KEY)
@@ -30,4 +31,18 @@ export function setStudentSession(token: string, groupCode: string) {
 export function clearStudentSession() {
   localStorage.removeItem(STUDENT_KEY)
   localStorage.removeItem(STUDENT_GROUP_KEY)
+}
+
+export function setPendingLesson(path: string) {
+  localStorage.setItem(PENDING_LESSON_KEY, path)
+}
+
+export function takePendingLesson() {
+  const path = localStorage.getItem(PENDING_LESSON_KEY)
+  localStorage.removeItem(PENDING_LESSON_KEY)
+  return path
+}
+
+export function peekPendingLesson() {
+  return localStorage.getItem(PENDING_LESSON_KEY)
 }

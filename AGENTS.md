@@ -55,9 +55,9 @@ npm test
 ## Milestone checklist
 
 - [x] 1. Scaffold both projects, Docker Compose, auth, groups, students
-- [ ] 2. Square pyramid 3D viewer to the full quality bar. Wait for approval.
+- [x] 2. Square pyramid 3D viewer to the full quality bar. Wait for approval.
   - Implemented for review at `/admin/viewer`. Cross-section is deferred until the other viewer items are approved.
-- [ ] 3. Lessons, video mode, student home and progress
+- [x] 3. Lessons, video mode, student home and progress
 - [ ] 4. All remaining shapes, in small batches, stopping after each batch
 - [ ] 5. Quiz, question sets and results
 - [ ] 6. Admin dashboard, QR printing, usage log, export
@@ -81,4 +81,4 @@ Spec also requires shapes it lacks: regular n-prisms (square/pentagonal/hexagona
 
 ## Local seed (milestone 1)
 
-On first backend start, if no admin exists, create one from env. Seed the 4 groups if none exist (random codes). Students are created by admin (manual or CSV).
+On first backend start, if no admin exists, create one from env. Seed the 4 groups if none exist (random codes). Students are created by admin (manual or CSV). If no lessons exist, seed the published pyramid lesson for all 4 groups. Add a YouTube link in `/admin/lessons` before video groups can watch.

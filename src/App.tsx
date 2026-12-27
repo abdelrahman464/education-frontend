@@ -1,17 +1,21 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
-import { getAdminToken, getStudentToken } from './auth/storage'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { getAdminToken, getStudentToken, setPendingLesson } from './auth/storage'
 import AdminHomePage from './pages/admin/AdminHomePage'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
 import ComingSoonPage from './pages/admin/ComingSoonPage'
 import GroupsPage from './pages/admin/GroupsPage'
+import LessonEditorPage from './pages/admin/LessonEditorPage'
+import LessonsPage from './pages/admin/LessonsPage'
 import StudentsPage from './pages/admin/StudentsPage'
-
-const AdminViewerPage = lazy(() => import('./pages/admin/AdminViewerPage'))
 import GroupLoginPage from './pages/GroupLoginPage'
 import LandingPage from './pages/LandingPage'
+import LessonEntryPage from './pages/LessonEntryPage'
 import StudentHomePage from './pages/StudentHomePage'
+import StudentLessonPage from './pages/StudentLessonPage'
+
+const AdminViewerPage = lazy(() => import('./pages/admin/AdminViewerPage'))
 
 function RequireAdmin({ children }: { children: ReactNode }) {
   if (!getAdminToken()) {
@@ -21,7 +25,9 @@ function RequireAdmin({ children }: { children: ReactNode }) {
 }
 
 function RequireStudent({ children }: { children: ReactNode }) {
+  const location = useLocation()
   if (!getStudentToken()) {
+    setPendingLesson(`${location.pathname}${location.search}`)
     return <Navigate to="/" replace />
   }
   return children
@@ -32,11 +38,20 @@ export default function App() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/g/:groupCode" element={<GroupLoginPage />} />
+      <Route path="/l/:lessonCode" element={<LessonEntryPage />} />
       <Route
         path="/home"
         element={
           <RequireStudent>
             <StudentHomePage />
+          </RequireStudent>
+        }
+      />
+      <Route
+        path="/lesson/:lessonId"
+        element={
+          <RequireStudent>
+            <StudentLessonPage />
           </RequireStudent>
         }
       />
@@ -60,7 +75,8 @@ export default function App() {
             </Suspense>
           }
         />
-        <Route path="lessons" element={<ComingSoonPage title="الدروس" />} />
+        <Route path="lessons" element={<LessonsPage />} />
+        <Route path="lessons/:lessonId" element={<LessonEditorPage />} />
         <Route path="questions" element={<ComingSoonPage title="بنك الأسئلة" />} />
         <Route path="results" element={<ComingSoonPage title="النتائج" />} />
         <Route path="qr" element={<ComingSoonPage title="رموز QR" />} />

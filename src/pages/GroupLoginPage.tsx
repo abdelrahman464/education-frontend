@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
-import { setStudentSession } from '../auth/storage'
+import { setStudentSession, takePendingLesson } from '../auth/storage'
 
 type PublicGroup = { code: string; name: string }
 type LoginResponse = { token: string; student: { code: string; groupCode: string } }
@@ -28,7 +28,7 @@ export default function GroupLoginPage() {
       }),
     onSuccess: (data) => {
       setStudentSession(data.token, data.student.groupCode)
-      navigate('/home')
+      navigate(takePendingLesson() || '/home')
     },
     onError: (err: unknown) => {
       setError(err instanceof ApiError ? err.message : 'تعذر تسجيل الدخول')
