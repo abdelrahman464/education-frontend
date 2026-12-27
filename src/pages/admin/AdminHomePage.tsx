@@ -26,7 +26,7 @@ export default function AdminHomePage() {
     <section>
       <h2 className="text-xl font-semibold">الرئيسية</h2>
       <Link to="/admin/viewer" className="btn mt-4 inline-flex items-center rounded-xl bg-teal px-4 text-white">
-        معاينة الهرم الرباعي
+        معاينة المجسمات
       </Link>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {groups.data?.map((group) => (

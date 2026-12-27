@@ -30,6 +30,9 @@ Lightweight Arabic RTL educational website for Egyptian 2nd-year secondary Solid
 # MongoDB
 docker compose up -d mongo
 
+# Full stack
+docker compose up -d --build
+
 # Backend (from backend/)
 cp .env.example .env   # Windows: copy .env.example .env
 npm install
@@ -58,10 +61,10 @@ npm test
 - [x] 2. Square pyramid 3D viewer to the full quality bar. Wait for approval.
   - Implemented for review at `/admin/viewer`. Cross-section is deferred until the other viewer items are approved.
 - [x] 3. Lessons, video mode, student home and progress
-- [ ] 4. All remaining shapes, in small batches, stopping after each batch
-- [ ] 5. Quiz, question sets and results
-- [ ] 6. Admin dashboard, QR printing, usage log, export
-- [ ] 7. Load test, backups, deploy
+- [x] 4. All remaining shapes, in small batches, stopping after each batch
+- [x] 5. Quiz, question sets and results
+- [x] 6. Admin dashboard, QR printing, usage log, export
+- [x] 7. Load test, backups, deploy
 
 ## Reference site shapes (from public page source, 2026-12-27)
 

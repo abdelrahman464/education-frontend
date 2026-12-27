@@ -2,11 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { getShape } from './registry'
 import { formatCm } from './geometry'
-import { PART_COLORS, PART_LABELS } from './shapes/squarePyramid'
-import type { LessonSolid, PartId, ShapeParams, Vec3 } from './types'
+import { PART_COLORS, PART_LABELS, type LessonSolid, type PartId, type ShapeParams, type Vec3 } from './types'
 import ViewerScene from './ViewerScene'
 import { xrStore } from './xrStore'
-import 'katex/dist/katex.min.css'
 
 type Props = {
   solids: LessonSolid[]
@@ -30,6 +28,7 @@ export default function SolidViewer({ solids }: Props) {
   const [params, setParams] = useState<ShapeParams>({ ...shape.defaults, ...solid.params })
   const [activeSolid, setActiveSolid] = useState(solid.shapeId + solid.caption)
   const metrics = useMemo(() => shape.compute(params), [params, shape])
+  const built = useMemo(() => shape.build(params, metrics), [params, metrics, shape])
   const [selected, setSelected] = useState<PartId | null>(null)
   const [displayMode, setDisplayMode] = useState<'solid' | 'transparent' | 'wireframe'>('solid')
   const [showFaces, setShowFaces] = useState(true)
@@ -48,7 +47,8 @@ export default function SolidViewer({ solids }: Props) {
   const [feedback, setFeedback] = useState('')
   const [webgl] = useState(() => hasWebGL())
   const controlsRef = useRef<OrbitControlsImpl | null>(null)
-  const currentStep = shape.steps[step]
+  const currentStep = shape.steps[step] ?? shape.steps[0]
+  const legendParts = [...new Set(shape.steps.flatMap((item) => item.highlight))]
 
   useEffect(() => {
     const xr = navigator.xr
@@ -103,6 +103,14 @@ export default function SolidViewer({ solids }: Props) {
     flash(factor < 1 ? 'تم التكبير' : 'تم التصغير')
   }
 
+  function clampParam(key: string, value: number) {
+    const def = shape.params.find((item) => item.key === key)
+    if (!def) {
+      return value
+    }
+    return Math.max(def.min, Math.min(def.max, Number(value.toFixed(1))))
+  }
+
   if (!webgl) {
     return (
       <div className="rounded-2xl bg-white p-6 shadow-sm">
@@ -110,9 +118,6 @@ export default function SolidViewer({ solids }: Props) {
       </div>
     )
   }
-
-  const side = params.side
-  const height = params.height
 
   return (
     <section className="space-y-4">
@@ -134,9 +139,9 @@ export default function SolidViewer({ solids }: Props) {
       <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
         <div className="relative h-[56vh] min-h-[320px] bg-[#eef3f8]">
           <ViewerScene
-            side={side}
-            height={height}
-            slant={metrics.slant}
+            shapeId={shape.id}
+            params={params}
+            built={built}
             unfold={unfold}
             displayMode={displayMode}
             showFaces={showFaces}
@@ -154,8 +159,9 @@ export default function SolidViewer({ solids }: Props) {
               setSelected(part)
               flash(PART_LABELS[part])
             }}
-            onDragHeight={(next) => setParams((current) => ({ ...current, height: Number(next.toFixed(1)) }))}
-            onDragSide={(next) => setParams((current) => ({ ...current, side: Number(next.toFixed(1)) }))}
+            onDragParam={(param, next) =>
+              setParams((current) => ({ ...current, [param]: clampParam(param, next) }))
+            }
             onOrbit={setOrbit}
             controlsRef={controlsRef}
           />
@@ -164,7 +170,7 @@ export default function SolidViewer({ solids }: Props) {
               <div className="w-full rounded-2xl bg-white p-4">
                 <h3 className="font-semibold">طريقة الاستخدام</h3>
                 <p className="mt-2 leading-7 text-slate-600">
-                  اسحب بإصبع واحد للتدوير، وبإصبعين للتكبير والتحريك. اسحب المقبض البرتقالي لتغيير الارتفاع، والأخضر لتغيير الضلع.
+                  اسحب بإصبع واحد للتدوير، وبإصبعين للتكبير والتحريك. استخدم المقابض الملونة لتغيير الأبعاد.
                 </p>
                 <button
                   type="button"
@@ -223,42 +229,48 @@ export default function SolidViewer({ solids }: Props) {
         </div>
       </div>
 
-      <div className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm sm:grid-cols-2">
-        {shape.params.map((param) => (
-          <label key={param.key} className="block">
-            <span className="mb-2 flex justify-between">
-              <span>{param.label}</span>
-              <span>{formatCm(params[param.key])} سم</span>
-            </span>
-            <input
-              className="w-full"
-              type="range"
-              min={param.min}
-              max={param.max}
-              step={param.step}
-              value={params[param.key]}
-              onChange={(event) =>
-                setParams((current) => ({ ...current, [param.key]: Number(event.target.value) }))
-              }
-            />
-          </label>
-        ))}
-        <label className="block sm:col-span-2">
-          <span className="mb-2 flex justify-between">
-            <span>فرد / طي الشبكة</span>
-            <span>{Math.round(unfold * 100)}%</span>
-          </span>
-          <input
-            className="w-full"
-            type="range"
-            min={0}
-            max={1}
-            step={0.01}
-            value={unfold}
-            onChange={(event) => setUnfold(Number(event.target.value))}
-          />
-        </label>
-      </div>
+      {shape.params.length ? (
+        <div className="grid gap-3 rounded-2xl bg-white p-4 shadow-sm sm:grid-cols-2">
+          {shape.params.map((param) => (
+            <label key={param.key} className="block">
+              <span className="mb-2 flex justify-between">
+                <span>{param.label}</span>
+                <span>
+                  {formatCm(params[param.key])} {param.key === 'angle' ? '°' : 'سم'}
+                </span>
+              </span>
+              <input
+                className="w-full"
+                type="range"
+                min={param.min}
+                max={param.max}
+                step={param.step}
+                value={params[param.key]}
+                onChange={(event) =>
+                  setParams((current) => ({ ...current, [param.key]: Number(event.target.value) }))
+                }
+              />
+            </label>
+          ))}
+          {shape.hasNet ? (
+            <label className="block sm:col-span-2">
+              <span className="mb-2 flex justify-between">
+                <span>فرد / طي الشبكة</span>
+                <span>{Math.round(unfold * 100)}%</span>
+              </span>
+              <input
+                className="w-full"
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={unfold}
+                onChange={(event) => setUnfold(Number(event.target.value))}
+              />
+            </label>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap gap-2">
         {(
@@ -294,7 +306,7 @@ export default function SolidViewer({ solids }: Props) {
       <div className="rounded-2xl bg-white p-4 shadow-sm">
         <h3 className="font-semibold">دليل الألوان</h3>
         <div className="mt-3 flex flex-wrap gap-3 text-sm">
-          {(['base', 'height', 'slant', 'face', 'edge'] as PartId[]).map((part) => (
+          {legendParts.map((part) => (
             <button
               key={part}
               type="button"
@@ -342,42 +354,34 @@ export default function SolidViewer({ solids }: Props) {
           </button>
         </div>
         <p className="mt-3 leading-8 text-slate-700">{currentStep.caption}</p>
-        {currentStep.showTriangle ? (
+        {currentStep.showTriangle && params.side && params.height ? (
           <p className="mt-2 leading-8">
-            فيثاغورس: الارتفاع الجانبي = √(الارتفاع² + (نصف الضلع)²) = √({formatCm(height)}² + {formatCm(side / 2)}²) ={' '}
-            {formatCm(metrics.slant)} سم
+            فيثاغورس: الارتفاع الجانبي = √(الارتفاع² + (نصف الضلع)²) = √({formatCm(params.height)}² +{' '}
+            {formatCm(params.side / 2)}²) = {formatCm(metrics.slant)} سم
           </p>
         ) : null}
       </div>
 
       <div className="rounded-2xl bg-white p-4 shadow-sm leading-8">
-        <p>
-          <button type="button" className="btn px-1" style={{ color: PART_COLORS.base }} onClick={() => setSelected('base')}>
-            مساحة القاعدة
-          </button>{' '}
-          = الضلع × الضلع = {formatCm(side)} × {formatCm(side)} = {formatCm(metrics.baseArea)} سم²
-        </p>
-        <p>
-          المساحة الجانبية = ½ × المحيط ×{' '}
-          <button type="button" className="btn px-1" style={{ color: PART_COLORS.slant }} onClick={() => setSelected('slant')}>
-            الارتفاع الجانبي
-          </button>{' '}
-          = ½ × {formatCm(4 * side)} × {formatCm(metrics.slant)} = {formatCm(metrics.lateralArea)} سم²
-        </p>
-        <p>
-          المساحة الكلية = {formatCm(metrics.lateralArea)} + {formatCm(metrics.baseArea)} = {formatCm(metrics.totalArea)} سم²
-        </p>
-        <p>
-          الحجم = ⅓ ×{' '}
-          <button type="button" className="btn px-1" style={{ color: PART_COLORS.base }} onClick={() => setSelected('base')}>
-            مساحة القاعدة
-          </button>{' '}
-          ×{' '}
-          <button type="button" className="btn px-1" style={{ color: PART_COLORS.height }} onClick={() => setSelected('height')}>
-            الارتفاع
-          </button>{' '}
-          = ⅓ × {formatCm(metrics.baseArea)} × {formatCm(height)} = {formatCm(metrics.volume)} سم³
-        </p>
+        {shape.formulas(params, metrics).map((formula, formulaIndex) => (
+          <p key={formulaIndex}>
+            {formula.parts.map((part, partIndex) =>
+              part.part ? (
+                <button
+                  key={partIndex}
+                  type="button"
+                  className="btn px-1"
+                  style={{ color: PART_COLORS[part.part] }}
+                  onClick={() => setSelected(part.part ?? null)}
+                >
+                  {part.text}
+                </button>
+              ) : (
+                <span key={partIndex}>{part.text}</span>
+              ),
+            )}
+          </p>
+        ))}
       </div>
     </section>
   )

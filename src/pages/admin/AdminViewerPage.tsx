@@ -1,22 +1,39 @@
-import { lazy, Suspense, useMemo } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { shapeList } from '../../viewer/registry'
 
 const SolidViewer = lazy(() => import('../../viewer/SolidViewer'))
 
 export default function AdminViewerPage() {
+  const [shapeId, setShapeId] = useState('squarePyramid')
+  const shape = shapeList.find((item) => item.id === shapeId) ?? shapeList[0]
   const solids = useMemo(
     () => [
       {
-        shapeId: 'squarePyramid',
-        caption: 'هرم رباعي منتظم',
-        params: { side: 6, height: 4 },
+        shapeId: shape.id,
+        caption: shape.title,
+        params: { ...shape.defaults },
       },
     ],
-    [],
+    [shape],
   )
 
   return (
     <section>
-      <h2 className="mb-4 text-xl font-semibold">معاينة الهرم الرباعي</h2>
+      <h2 className="mb-4 text-xl font-semibold">معاينة المجسمات</h2>
+      <label className="mb-4 block">
+        <span className="mb-2 block">اختر المجسم</span>
+        <select
+          className="h-12 w-full rounded-xl border border-slate-200 px-3"
+          value={shapeId}
+          onChange={(event) => setShapeId(event.target.value)}
+        >
+          {shapeList.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+        </select>
+      </label>
       <Suspense fallback={<p>جاري تحميل العارض...</p>}>
         <SolidViewer solids={solids} />
       </Suspense>

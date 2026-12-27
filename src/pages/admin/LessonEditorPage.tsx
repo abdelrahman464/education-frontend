@@ -3,11 +3,13 @@ import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 're
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import { getAdminToken } from '../../auth/storage'
+import { getShape, shapeList } from '../../viewer/registry'
 import type { LessonSolid } from '../../viewer/types'
 
 const SolidViewer = lazy(() => import('../../viewer/SolidViewer'))
 
 type Group = { id: string; name: string }
+type QuestionSet = { id: string; name: string }
 type Lesson = {
   id: string
   title: string
@@ -17,14 +19,18 @@ type Lesson = {
   youtubeUrl: string
   solids: LessonSolid[]
   groupIds: string[]
+  setIds?: string[]
   status: 'draft' | 'published'
 }
 
-const emptySolid = (): LessonSolid => ({
-  shapeId: 'squarePyramid',
-  caption: 'هرم رباعي منتظم',
-  params: { side: 6, height: 4 },
-})
+const emptySolid = (shapeId = 'squarePyramid'): LessonSolid => {
+  const shape = getShape(shapeId)
+  return {
+    shapeId: shape.id,
+    caption: shape.title,
+    params: { ...shape.defaults },
+  }
+}
 
 export default function LessonEditorPage() {
   const { lessonId } = useParams()
@@ -37,6 +43,11 @@ export default function LessonEditorPage() {
   const groups = useQuery({
     queryKey: ['admin-groups'],
     queryFn: () => api<Group[]>('/admin/groups', { token: getAdminToken() }),
+  })
+
+  const sets = useQuery({
+    queryKey: ['admin-sets'],
+    queryFn: () => api<QuestionSet[]>('/admin/question-sets', { token: getAdminToken() }),
   })
 
   const existing = useQuery({
@@ -52,6 +63,7 @@ export default function LessonEditorPage() {
   const [youtubeUrl, setYoutubeUrl] = useState('')
   const [solids, setSolids] = useState<LessonSolid[]>([emptySolid()])
   const [groupIds, setGroupIds] = useState<string[]>([])
+  const [setIds, setSetIds] = useState<string[]>([])
   const [status, setStatus] = useState<'draft' | 'published'>('draft')
 
   useEffect(() => {
@@ -65,6 +77,7 @@ export default function LessonEditorPage() {
     setYoutubeUrl(existing.data.youtubeUrl)
     setSolids(existing.data.solids.length ? existing.data.solids : [emptySolid()])
     setGroupIds(existing.data.groupIds)
+    setSetIds(existing.data.setIds ?? [])
     setStatus(existing.data.status)
   }, [existing.data])
 
@@ -83,12 +96,19 @@ export default function LessonEditorPage() {
   )
 
   const save = useMutation({
-    mutationFn: () =>
-      api<Lesson>(isNew ? '/admin/lessons' : `/admin/lessons/${lessonId}`, {
+    mutationFn: async () => {
+      const saved = await api<Lesson>(isNew ? '/admin/lessons' : `/admin/lessons/${lessonId}`, {
         method: isNew ? 'POST' : 'PATCH',
         token: getAdminToken(),
         body: payload,
-      }),
+      })
+      await api(`/admin/lessons/${saved.id}/sets`, {
+        method: 'PATCH',
+        token: getAdminToken(),
+        body: { setIds },
+      })
+      return saved
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['admin-lessons'] })
       navigate('/admin/lessons')
@@ -183,13 +203,33 @@ export default function LessonEditorPage() {
               className="btn rounded-xl border px-4"
               onClick={() => setSolids((current) => [...current, emptySolid()])}
             >
-              إضافة هرم
+              إضافة مجسم
             </button>
           </div>
           <div className="mt-3 space-y-3">
             {solids.map((solid, index) => (
               <div key={`${solid.caption}-${index}`} className="rounded-xl border border-slate-100 p-3">
                 <label className="block">
+                  <span className="mb-1 block text-sm">المجسم</span>
+                  <select
+                    className="h-12 w-full rounded-xl border border-slate-200 px-3"
+                    value={solid.shapeId}
+                    onChange={(event) =>
+                      setSolids((current) =>
+                        current.map((item, itemIndex) =>
+                          itemIndex === index ? emptySolid(event.target.value) : item,
+                        ),
+                      )
+                    }
+                  >
+                    {shapeList.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="mt-2 block">
                   <span className="mb-1 block text-sm">التعليق</span>
                   <input
                     className="h-12 w-full rounded-xl border border-slate-200 px-3"
@@ -204,44 +244,28 @@ export default function LessonEditorPage() {
                   />
                 </label>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="mb-1 block text-sm">ضلع القاعدة</span>
-                    <input
-                      className="h-12 w-full rounded-xl border border-slate-200 px-3"
-                      type="number"
-                      min={1}
-                      step={0.5}
-                      value={solid.params.side}
-                      onChange={(event) =>
-                        setSolids((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, params: { ...item.params, side: Number(event.target.value) } }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-sm">الارتفاع</span>
-                    <input
-                      className="h-12 w-full rounded-xl border border-slate-200 px-3"
-                      type="number"
-                      min={1}
-                      step={0.5}
-                      value={solid.params.height}
-                      onChange={(event) =>
-                        setSolids((current) =>
-                          current.map((item, itemIndex) =>
-                            itemIndex === index
-                              ? { ...item, params: { ...item.params, height: Number(event.target.value) } }
-                              : item,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
+                  {getShape(solid.shapeId).params.map((param) => (
+                    <label key={param.key} className="block">
+                      <span className="mb-1 block text-sm">{param.label}</span>
+                      <input
+                        className="h-12 w-full rounded-xl border border-slate-200 px-3"
+                        type="number"
+                        min={param.min}
+                        max={param.max}
+                        step={param.step}
+                        value={solid.params[param.key] ?? param.min}
+                        onChange={(event) =>
+                          setSolids((current) =>
+                            current.map((item, itemIndex) =>
+                              itemIndex === index
+                                ? { ...item, params: { ...item.params, [param.key]: Number(event.target.value) } }
+                                : item,
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                  ))}
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button type="button" className="btn rounded-xl border px-4" onClick={() => moveSolid(index, -1)}>
@@ -294,6 +318,26 @@ export default function LessonEditorPage() {
                   }
                 />
                 {group.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="rounded-2xl bg-white p-4 shadow-sm">
+          <legend className="font-medium">مجموعات الأسئلة المرتبطة</legend>
+          <div className="mt-3 space-y-2">
+            {sets.data?.map((set) => (
+              <label key={set.id} className="flex min-h-11 items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={setIds.includes(set.id)}
+                  onChange={(event) =>
+                    setSetIds((current) =>
+                      event.target.checked ? [...current, set.id] : current.filter((id) => id !== set.id),
+                    )
+                  }
+                />
+                {set.name}
               </label>
             ))}
           </div>

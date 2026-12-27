@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import { clearStudentSession, getStudentToken } from '../auth/storage'
@@ -37,6 +37,41 @@ export default function StudentLessonPage() {
     queryKey: ['student-lesson', lessonId],
     queryFn: () => api<StudentLesson>(`/student/lessons/${lessonId}`, { token: getStudentToken() }),
   })
+
+  useEffect(() => {
+    if (!lesson.data?.id) {
+      return
+    }
+    const started = Date.now()
+    let usageId = ''
+    void api<{ id: string }>(`/student/lessons/${lesson.data.id}/open`, {
+      token: getStudentToken(),
+      body: {},
+    }).then((result) => {
+      usageId = result.id
+    })
+    const timer = window.setInterval(() => {
+      if (!usageId) {
+        return
+      }
+      void api(`/student/usage/${usageId}/heartbeat`, {
+        token: getStudentToken(),
+        body: { durationSec: Math.round((Date.now() - started) / 1000) },
+      })
+    }, 15000)
+    return () => {
+      window.clearInterval(timer)
+      if (usageId) {
+        void api(`/student/usage/${usageId}/heartbeat`, {
+          token: getStudentToken(),
+          body: {
+            durationSec: Math.round((Date.now() - started) / 1000),
+            completed: true,
+          },
+        })
+      }
+    }
+  }, [lesson.data?.id])
 
   if (lesson.isLoading) {
     return <p className="p-6">جاري التحميل...</p>
@@ -103,6 +138,13 @@ export default function StudentLessonPage() {
           <p className="rounded-2xl bg-white p-4 shadow-sm">لا توجد مجسمات في هذا الدرس.</p>
         )}
       </section>
+
+      <Link
+        to={`/lesson/${data.id}/quiz`}
+        className="btn mt-4 inline-flex items-center rounded-xl bg-navy px-4 text-white"
+      >
+        ابدأ الاختبار (محاولة واحدة)
+      </Link>
     </main>
   )
 }

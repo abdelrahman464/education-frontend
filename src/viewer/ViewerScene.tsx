@@ -12,13 +12,13 @@ import { Suspense, useMemo, useRef, useState, type ReactNode, type RefObject } f
 import { Matrix4, TOUCH, Vector3, type Group } from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import PyramidModel from './PyramidModel'
-import { formatCm } from './geometry'
-import type { PartId, Vec3 } from './types'
+import ShapeModel from './ShapeModel'
+import type { BuiltShape, PartId, ShapeParams, Vec3 } from './types'
 
 type SceneProps = {
-  side: number
-  height: number
-  slant: number
+  shapeId: string
+  params: ShapeParams
+  built: BuiltShape
   unfold: number
   displayMode: 'solid' | 'transparent' | 'wireframe'
   showFaces: boolean
@@ -33,8 +33,7 @@ type SceneProps = {
   cameraNonce: number
   orbit: boolean
   onSelect: (part: PartId) => void
-  onDragHeight: (next: number) => void
-  onDragSide: (next: number) => void
+  onDragParam: (param: string, next: number) => void
   onOrbit: (enabled: boolean) => void
   controlsRef: RefObject<OrbitControlsImpl | null>
 }
@@ -71,39 +70,26 @@ function CameraRig({
 }
 
 function MeasureLabels({
-  side,
-  height,
-  slant,
+  built,
   showLabels,
-  showMeasures,
   selected,
 }: {
-  side: number
-  height: number
-  slant: number
+  built: BuiltShape
   showLabels: boolean
-  showMeasures: boolean
   selected: PartId | null
 }) {
-  if (!showLabels && !showMeasures) {
+  if (!showLabels) {
     return null
   }
-  const items = [
-    { part: 'base' as const, position: [0, 0.2, side / 2 + 0.4] as Vec3, text: `الضلع ${formatCm(side)} سم` },
-    { part: 'height' as const, position: [0.5, height / 2, 0] as Vec3, text: `الارتفاع ${formatCm(height)} سم` },
-    { part: 'slant' as const, position: [0.4, height / 2, side / 4] as Vec3, text: `الجانبي ${formatCm(slant)} سم` },
-    { part: 'apex' as const, position: [0, height + 0.5, 0] as Vec3, text: 'رأس الهرم' },
-  ]
   return (
     <>
-      {items.map((item, index) => (
+      {built.labels.map((item, index) => (
         <Html
-          key={item.part}
+          key={`${item.part}-${index}`}
           position={item.position}
           center
           style={{
             pointerEvents: 'none',
-            transform: `translateY(${index * 2}px)`,
             background: selected === item.part ? '#F59E0B' : '#1B304F',
             color: 'white',
             padding: '4px 8px',
@@ -113,7 +99,7 @@ function MeasureLabels({
             fontFamily: 'IBM Plex Sans Arabic, sans-serif',
           }}
         >
-          {showMeasures || item.part === 'apex' ? item.text : item.text.split(' ')[0]}
+          {item.text}
         </Html>
       ))}
     </>
@@ -163,7 +149,7 @@ function ARPlacer({ children }: { children: ReactNode }) {
       ) : null}
       <XRDomOverlay>
         <div className="pointer-events-none absolute inset-x-0 top-3 text-center text-white">
-          {placed ? 'حرّك الهاتف حول المجسم' : 'وجّه الكاميرا نحو الأرض ثم المس الحلقة لوضع الهرم بمقياسه الحقيقي'}
+          {placed ? 'حرّك الهاتف حول المجسم' : 'وجّه الكاميرا نحو الأرض ثم المس الحلقة لوضع المجسم بمقياسه الحقيقي'}
         </div>
       </XRDomOverlay>
     </>
@@ -171,25 +157,40 @@ function ARPlacer({ children }: { children: ReactNode }) {
 }
 
 function SceneContent(props: SceneProps) {
-  const model = (
-    <PyramidModel
-      side={props.side}
-      height={props.height}
-      slant={props.slant}
-      unfold={props.unfold}
-      displayMode={props.displayMode}
-      showFaces={props.showFaces}
-      showEdges={props.showEdges}
-      showVertices={props.showVertices}
-      selected={props.selected}
-      showTriangle={props.showTriangle}
-      triangleLift={props.triangleLift}
-      onSelect={props.onSelect}
-      onDragHeight={props.onDragHeight}
-      onDragSide={props.onDragSide}
-      orbitEnabled={props.onOrbit}
-    />
-  )
+  const height = props.params.height ?? props.params.size ?? props.params.radius ?? 4
+  const model =
+    props.shapeId === 'squarePyramid' ? (
+      <PyramidModel
+        side={props.params.side}
+        height={props.params.height}
+        slant={Math.hypot(props.params.height, props.params.side / 2)}
+        unfold={props.unfold}
+        displayMode={props.displayMode}
+        showFaces={props.showFaces}
+        showEdges={props.showEdges}
+        showVertices={props.showVertices}
+        selected={props.selected}
+        showTriangle={props.showTriangle}
+        triangleLift={props.triangleLift}
+        onSelect={props.onSelect}
+        onDragHeight={(next) => props.onDragParam('height', next)}
+        onDragSide={(next) => props.onDragParam('side', next)}
+        orbitEnabled={props.onOrbit}
+      />
+    ) : (
+      <ShapeModel
+        built={props.built}
+        displayMode={props.displayMode}
+        showFaces={props.showFaces}
+        showEdges={props.showEdges}
+        showVertices={props.showVertices}
+        selected={props.selected}
+        unfold={props.unfold}
+        onSelect={props.onSelect}
+        onDragParam={props.onDragParam}
+        orbitEnabled={props.onOrbit}
+      />
+    )
 
   return (
     <>
@@ -209,14 +210,7 @@ function SceneContent(props: SceneProps) {
         </mesh>
         {model}
         {props.unfold < 0.02 ? (
-          <MeasureLabels
-            side={props.side}
-            height={props.height}
-            slant={props.slant}
-            showLabels={props.showLabels}
-            showMeasures={props.showMeasures}
-            selected={props.selected}
-          />
+          <MeasureLabels built={props.built} showLabels={props.showLabels || props.showMeasures} selected={props.selected} />
         ) : null}
         <OrbitControls
           ref={props.controlsRef}
@@ -229,7 +223,7 @@ function SceneContent(props: SceneProps) {
           maxDistance={28}
           touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }}
         />
-        <CameraRig goal={props.cameraGoal} nonce={props.cameraNonce} targetY={props.height / 2} />
+        <CameraRig goal={props.cameraGoal} nonce={props.cameraNonce} targetY={height / 2} />
       </IfInSessionMode>
       <IfInSessionMode allow="immersive-ar">
         <ARPlacer>{model}</ARPlacer>

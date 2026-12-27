@@ -4,16 +4,20 @@ import { getAdminToken, getStudentToken, setPendingLesson } from './auth/storage
 import AdminHomePage from './pages/admin/AdminHomePage'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
-import ComingSoonPage from './pages/admin/ComingSoonPage'
 import GroupsPage from './pages/admin/GroupsPage'
+import QrPage from './pages/admin/QrPage'
 import LessonEditorPage from './pages/admin/LessonEditorPage'
 import LessonsPage from './pages/admin/LessonsPage'
+import QuestionsPage from './pages/admin/QuestionsPage'
+import ResultsPage from './pages/admin/ResultsPage'
+import UsagePage from './pages/admin/UsagePage'
 import StudentsPage from './pages/admin/StudentsPage'
 import GroupLoginPage from './pages/GroupLoginPage'
 import LandingPage from './pages/LandingPage'
 import LessonEntryPage from './pages/LessonEntryPage'
 import StudentHomePage from './pages/StudentHomePage'
 import StudentLessonPage from './pages/StudentLessonPage'
+import StudentQuizPage from './pages/StudentQuizPage'
 
 const AdminViewerPage = lazy(() => import('./pages/admin/AdminViewerPage'))
 
@@ -55,6 +59,14 @@ export default function App() {
           </RequireStudent>
         }
       />
+      <Route
+        path="/lesson/:lessonId/quiz"
+        element={
+          <RequireStudent>
+            <StudentQuizPage />
+          </RequireStudent>
+        }
+      />
       <Route path="/admin/login" element={<AdminLoginPage />} />
       <Route
         path="/admin"
@@ -77,9 +89,10 @@ export default function App() {
         />
         <Route path="lessons" element={<LessonsPage />} />
         <Route path="lessons/:lessonId" element={<LessonEditorPage />} />
-        <Route path="questions" element={<ComingSoonPage title="بنك الأسئلة" />} />
-        <Route path="results" element={<ComingSoonPage title="النتائج" />} />
-        <Route path="qr" element={<ComingSoonPage title="رموز QR" />} />
+        <Route path="questions" element={<QuestionsPage />} />
+        <Route path="results" element={<ResultsPage />} />
+        <Route path="qr" element={<QrPage />} />
+        <Route path="usage" element={<UsagePage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
