@@ -3,8 +3,8 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), basicSsl()],
+export default defineConfig(({ command }) => ({
+  plugins: [react(), tailwindcss(), ...(command === 'serve' ? [basicSsl()] : [])],
   server: {
     host: true,
     port: 5173,
@@ -20,4 +20,4 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
   },
-})
+}))
