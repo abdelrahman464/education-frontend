@@ -22,6 +22,7 @@ type Profile = {
     status: keyof typeof statusLabel
     score: number | null
     quizTotal: number | null
+    attemptCount: number
     openCount: number
     durationSec: number
     lastOpenedAt: string | null
@@ -89,6 +90,7 @@ export default function StudentProfilePage() {
             {lesson.score !== null && lesson.quizTotal ? (
               <p className="mt-1 text-sm">
                 النتيجة {lesson.score} / {lesson.quizTotal}
+                {lesson.attemptCount > 1 ? ` · المحاولات ${lesson.attemptCount}` : ''}
               </p>
             ) : null}
           </article>

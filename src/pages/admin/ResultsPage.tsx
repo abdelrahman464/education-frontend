@@ -19,12 +19,17 @@ type ResultRow = {
   id: string
   studentId: string
   studentCode: string
+  groupId: string
+  groupName: string
   lessonId: string
   lessonTitle: string
   score: number
   total: number
+  attemptCount: number
 }
 type ResultList = { page: number; limit: number; total: number; items: ResultRow[] }
+type GroupOption = { id: string; name: string }
+type LessonOption = { id: string; title: string }
 type LessonGroup = {
   key: string
   title: string
@@ -63,17 +68,37 @@ export default function ResultsPage() {
   const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
   const [q, setQ] = useState('')
+  const [groupId, setGroupId] = useState('')
+  const [lessonId, setLessonId] = useState('')
+  const groups = useQuery({
+    queryKey: ['admin-groups'],
+    queryFn: () => api<GroupOption[]>('/admin/groups', { token: getAdminToken() }),
+  })
+  const lessons = useQuery({
+    queryKey: ['admin-lessons'],
+    queryFn: () => api<LessonOption[]>('/admin/lessons', { token: getAdminToken() }),
+  })
   const results = useQuery({
-    queryKey: ['admin-results', page, q],
+    queryKey: ['admin-results', page, q, groupId, lessonId],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), limit: '20' })
       if (q.trim()) params.set('q', q.trim())
+      if (groupId) params.set('groupId', groupId)
+      if (lessonId) params.set('lessonId', lessonId)
       return api<ResultList>(`/admin/results?${params.toString()}`, { token: getAdminToken() })
     },
   })
   const analysis = useQuery({
-    queryKey: ['admin-analysis'],
-    queryFn: () => api<AnalysisRow[]>('/admin/results/analysis', { token: getAdminToken() }),
+    queryKey: ['admin-analysis', groupId, lessonId],
+    queryFn: () => {
+      const params = new URLSearchParams()
+      if (groupId) params.set('groupId', groupId)
+      if (lessonId) params.set('lessonId', lessonId)
+      const query = params.toString()
+      return api<AnalysisRow[]>(`/admin/results/analysis${query ? `?${query}` : ''}`, {
+        token: getAdminToken(),
+      })
+    },
   })
   const reset = useMutation({
     mutationFn: (row: ResultRow) =>
@@ -88,8 +113,10 @@ export default function ResultsPage() {
   })
 
   const pages = Math.max(1, Math.ceil((results.data?.total ?? 0) / 20))
-  const searching = Boolean(q.trim())
+  const searching = Boolean(q.trim() || groupId || lessonId)
   const lessonGroups = useMemo(() => groupAnalysis(analysis.data ?? []), [analysis.data])
+  const selectedGroup = groups.data?.find((group) => group.id === groupId)?.name
+  const selectedLesson = lessons.data?.find((lesson) => lesson.id === lessonId)?.title
 
   return (
     <section>
@@ -100,27 +127,63 @@ export default function ResultsPage() {
         </div>
       </div>
 
-      <div className="card mt-4 p-4">
-        <label className="block text-sm text-slate-500" htmlFor="results-search">
+      <div className="card mt-4 grid gap-3 p-4 sm:grid-cols-3">
+        <label className="block text-sm text-slate-500">
           بحث بكود الطالب
+          <input
+            id="results-search"
+            className="mt-2"
+            placeholder="مثال: ST-2GA9"
+            value={q}
+            onChange={(event) => {
+              setPage(1)
+              setQ(event.target.value)
+            }}
+          />
         </label>
-        <input
-          id="results-search"
-          className="mt-2"
-          placeholder="مثال: ST-2GA9"
-          value={q}
-          onChange={(event) => {
-            setPage(1)
-            setQ(event.target.value)
-          }}
-        />
+        <label className="block text-sm text-slate-500">
+          المجموعة
+          <select
+            className="mt-2 h-12 w-full rounded-xl border border-slate-200 px-3"
+            value={groupId}
+            onChange={(event) => {
+              setPage(1)
+              setGroupId(event.target.value)
+            }}
+          >
+            <option value="">كل المجموعات</option>
+            {groups.data?.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm text-slate-500">
+          الدرس
+          <select
+            className="mt-2 h-12 w-full rounded-xl border border-slate-200 px-3"
+            value={lessonId}
+            onChange={(event) => {
+              setPage(1)
+              setLessonId(event.target.value)
+            }}
+          >
+            <option value="">كل الدروس</option>
+            {lessons.data?.map((lesson) => (
+              <option key={lesson.id} value={lesson.id}>
+                {lesson.title}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       {results.isLoading ? <p className="mt-4">جاري التحميل...</p> : null}
       {results.isError ? <p className="mt-4 text-red-700">تعذر تحميل النتائج.</p> : null}
       {results.data && !results.data.items.length ? (
         <p className="card mt-4 p-4">
-          {searching ? 'لا توجد نتائج مطابقة لهذا الكود.' : 'لا توجد محاولات بعد.'}
+          {searching ? 'لا توجد نتائج مطابقة لهذه الفلاتر.' : 'لا توجد محاولات بعد.'}
         </p>
       ) : results.data?.items.length ? (
         <div className="card mt-4 overflow-x-auto">
@@ -128,24 +191,33 @@ export default function ResultsPage() {
             <thead>
               <tr className="border-b border-slate-100 text-sm text-slate-500">
                 <th className="p-3">الطالب</th>
+                <th className="p-3">المجموعة</th>
                 <th className="p-3">الدرس</th>
                 <th className="p-3">النتيجة</th>
+                <th className="p-3">المحاولات</th>
                 <th className="p-3">إجراء</th>
               </tr>
             </thead>
             <tbody>
               {results.data.items.map((row) => (
                 <tr key={row.id} className="border-b border-slate-50">
-                  <td className="p-3 tracking-wider" data-label="الطالب">
+                  <td className="whitespace-nowrap p-3 tracking-wider" data-label="الطالب">
                     <Link to={`/admin/students/${row.studentId}`} className="font-semibold text-teal">
                       {row.studentCode}
                     </Link>
                   </td>
+                  <td className="whitespace-nowrap p-3" data-label="المجموعة">
+                    {row.groupName}
+                  </td>
                   <td className="p-3" data-label="الدرس">
                     {row.lessonTitle}
                   </td>
-                  <td className="p-3" data-label="النتيجة">
+                  <td className="whitespace-nowrap p-3" data-label="النتيجة">
                     {row.score} / {row.total}
+                  </td>
+                  <td className="whitespace-nowrap p-3" data-label="المحاولات">
+                    {row.attemptCount}
+                    {row.attemptCount > 1 ? ' · إعادة' : ''}
                   </td>
                   <td className="p-3" data-label="إجراء">
                     <button
@@ -192,7 +264,11 @@ export default function ResultsPage() {
 
       <div className="mt-8">
         <h3 className="text-xl">تحليل الأسئلة</h3>
-        <p className="mt-1 text-slate-500">نسبة الإجابة الصحيحة لكل سؤال، مرتبة حسب الدرس.</p>
+        <p className="mt-1 text-slate-500">
+          نسبة الإجابة الصحيحة لكل سؤال
+          {selectedGroup ? ` · ${selectedGroup}` : ' · كل المجموعات'}
+          {selectedLesson ? ` · ${selectedLesson}` : ' · كل الدروس'}
+        </p>
       </div>
 
       {analysis.isLoading ? <p className="mt-4">جاري تحميل التحليل...</p> : null}
