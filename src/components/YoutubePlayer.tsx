@@ -69,7 +69,7 @@ export default function YoutubePlayer({ videoId }: { videoId: string }) {
   }, [videoId])
 
   return (
-    <div className="overflow-hidden rounded-2xl bg-black shadow-sm">
+    <div className="overflow-hidden bg-navy">
       <div className="aspect-video w-full">
         <div ref={hostRef} className="h-full w-full" />
       </div>

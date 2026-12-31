@@ -1,4 +1,5 @@
 import { Line } from '@react-three/drei'
+import { useThree } from '@react-three/fiber'
 import { useMemo } from 'react'
 import {
   CylinderGeometry,
@@ -6,6 +7,7 @@ import {
   DodecahedronGeometry,
   IcosahedronGeometry,
   OctahedronGeometry,
+  type Plane,
 } from 'three'
 import { PART_COLORS, type BuiltShape, type MeshPart, type PartId, type Vec3 } from './types'
 
@@ -17,6 +19,8 @@ type Props = {
   showVertices: boolean
   selected: PartId | null
   unfold: number
+  clipPlanes?: Plane[]
+  hideHandles?: boolean
   onSelect: (part: PartId) => void
   onDragParam: (param: string, next: number) => void
   orbitEnabled: (enabled: boolean) => void
@@ -28,6 +32,7 @@ function Face({
   opacity,
   visible,
   wireframe,
+  clipPlanes,
   onClick,
 }: {
   points: Vec3[]
@@ -35,6 +40,7 @@ function Face({
   opacity: number
   visible: boolean
   wireframe: boolean
+  clipPlanes?: Plane[]
   onClick: () => void
 }) {
   const positions = useMemo(() => {
@@ -64,6 +70,7 @@ function Face({
         side={DoubleSide}
         wireframe={wireframe}
         roughness={0.45}
+        clippingPlanes={clipPlanes}
       />
     </mesh>
   )
@@ -74,12 +81,14 @@ function MeshItem({
   color,
   opacity,
   wireframe,
+  clipPlanes,
   onClick,
 }: {
   mesh: MeshPart
   color: string
   opacity: number
   wireframe: boolean
+  clipPlanes?: Plane[]
   onClick: () => void
 }) {
   const material = (
@@ -89,6 +98,7 @@ function MeshItem({
       opacity={wireframe ? 0.1 : opacity}
       wireframe={wireframe}
       side={DoubleSide}
+      clippingPlanes={clipPlanes}
     />
   )
   if (mesh.type === 'cylinder') {
@@ -159,14 +169,23 @@ export default function ShapeModel({
   showVertices,
   selected,
   unfold,
+  clipPlanes,
+  hideHandles,
   onSelect,
   onDragParam,
   orbitEnabled,
 }: Props) {
+  const { camera } = useThree()
   const opacity = displayMode === 'transparent' ? 0.38 : 1
   const wireframe = displayMode === 'wireframe'
   const highlight = (part: PartId, fallback: string) => (selected === part ? '#F59E0B' : fallback)
   const folded = unfold < 0.05
+  const hiddenEdge = (a: Vec3, b: Vec3) => {
+    const mx = (a[0] + b[0]) / 2
+    const my = (a[1] + b[1]) / 2
+    const mz = (a[2] + b[2]) / 2
+    return mx * camera.position.x + my * (camera.position.y - 2) + mz * camera.position.z < 0
+  }
 
   return (
     <group>
@@ -179,6 +198,7 @@ export default function ShapeModel({
               opacity={opacity}
               visible={showFaces}
               wireframe={wireframe}
+              clipPlanes={clipPlanes}
               onClick={() => onSelect(face.part)}
             />
           ))
@@ -190,6 +210,7 @@ export default function ShapeModel({
               opacity={opacity}
               visible={showFaces}
               wireframe={wireframe}
+              clipPlanes={clipPlanes}
               onClick={() => onSelect(face.part)}
             />
           ))}
@@ -201,18 +222,21 @@ export default function ShapeModel({
               color={highlight(mesh.part, PART_COLORS[mesh.part])}
               opacity={opacity}
               wireframe={wireframe}
+              clipPlanes={clipPlanes}
               onClick={() => onSelect(mesh.part)}
             />
           ))
         : null}
       {showEdges
-        ? built.edges.map((edge, index) => (
+        ? built.edges.map((edge, index) => {
+            const hidden = edge.dashed || hiddenEdge(edge.a, edge.b)
+            return (
             <Line
               key={`e-${index}`}
               points={[edge.a, edge.b]}
-              color={highlight(edge.part, edge.dashed ? '#94A3B8' : PART_COLORS[edge.part])}
+              color={highlight(edge.part, hidden ? '#94A3B8' : PART_COLORS[edge.part])}
               lineWidth={selected === edge.part ? 4 : 2.4}
-              dashed={edge.dashed}
+              dashed={hidden}
               dashSize={0.2}
               gapSize={0.12}
               onClick={(event) => {
@@ -220,7 +244,8 @@ export default function ShapeModel({
                 onSelect(edge.part)
               }}
             />
-          ))
+            )
+          })
         : null}
       {showVertices
         ? built.vertices.map((point, index) => (
@@ -237,33 +262,35 @@ export default function ShapeModel({
             </mesh>
           ))
         : null}
-      {built.handles.map((handle) => (
-        <mesh
-          key={handle.param}
-          position={handle.position}
-          onPointerDown={(event) => {
-            event.stopPropagation()
-            orbitEnabled(false)
-          }}
-          onPointerUp={() => orbitEnabled(true)}
-          onPointerMove={(event) => {
-            if (event.buttons !== 1 && event.pointerType !== 'touch') {
-              return
-            }
-            event.stopPropagation()
-            const next =
-              handle.param === 'height' || handle.param === 'size'
-                ? event.point.y
-                : handle.param === 'radius' || handle.param === 'side'
-                  ? Math.hypot(event.point.x, event.point.z)
-                  : event.point.y
-            onDragParam(handle.param, next)
-          }}
-        >
-          <sphereGeometry args={[0.22, 16, 16]} />
-          <meshStandardMaterial color={handle.color} />
-        </mesh>
-      ))}
+      {hideHandles
+        ? null
+        : built.handles.map((handle) => (
+            <mesh
+              key={handle.param}
+              position={handle.position}
+              onPointerDown={(event) => {
+                event.stopPropagation()
+                orbitEnabled(false)
+              }}
+              onPointerUp={() => orbitEnabled(true)}
+              onPointerMove={(event) => {
+                if (event.buttons !== 1 && event.pointerType !== 'touch') {
+                  return
+                }
+                event.stopPropagation()
+                const next =
+                  handle.param === 'height' || handle.param === 'size'
+                    ? event.point.y
+                    : handle.param === 'radius' || handle.param === 'side'
+                      ? Math.hypot(event.point.x, event.point.z)
+                      : event.point.y
+                onDragParam(handle.param, next)
+              }}
+            >
+              <sphereGeometry args={[0.22, 16, 16]} />
+              <meshStandardMaterial color={handle.color} />
+            </mesh>
+          ))}
     </group>
   )
 }

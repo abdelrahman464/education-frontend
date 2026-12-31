@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
+import { uploadAdminFile } from '../../api/files'
 import { getAdminToken } from '../../auth/storage'
-import { getShape, shapeList } from '../../viewer/registry'
+import { getShape, studyShapeList } from '../../viewer/registry'
 import type { LessonSolid } from '../../viewer/types'
 
 const SolidViewer = lazy(() => import('../../viewer/SolidViewer'))
@@ -29,6 +30,7 @@ const emptySolid = (shapeId = 'squarePyramid'): LessonSolid => {
     shapeId: shape.id,
     caption: shape.title,
     params: { ...shape.defaults },
+    glbPath: '',
   }
 }
 
@@ -148,7 +150,9 @@ export default function LessonEditorPage() {
       <Link to="/admin/lessons" className="btn inline-flex items-center rounded-xl border px-4">
         رجوع للدروس
       </Link>
-      <h2 className="mt-4 text-xl font-semibold">{isNew ? 'درس جديد' : 'تعديل الدرس'}</h2>
+      <div className="page-head mt-4">
+        <h2>{isNew ? 'درس جديد' : 'تعديل الدرس'}</h2>
+      </div>
       <form className="mt-4 space-y-4" onSubmit={onSubmit}>
         <label className="block rounded-2xl bg-white p-4 shadow-sm">
           <span className="mb-2 block font-medium">العنوان</span>
@@ -222,7 +226,7 @@ export default function LessonEditorPage() {
                       )
                     }
                   >
-                    {shapeList.map((item) => (
+                    {studyShapeList.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.title}
                       </option>
@@ -267,6 +271,28 @@ export default function LessonEditorPage() {
                     </label>
                   ))}
                 </div>
+                <label className="mt-2 block">
+                  <span className="mb-1 block text-sm">ملف مجسم اختياري (.glb)</span>
+                  <input
+                    type="file"
+                    accept=".glb,model/gltf-binary"
+                    className="h-12 w-full"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0]
+                      if (!file) {
+                        return
+                      }
+                      void uploadAdminFile(file, file.name, getAdminToken()).then((uploaded) =>
+                        setSolids((current) =>
+                          current.map((item, itemIndex) =>
+                            itemIndex === index ? { ...item, glbPath: uploaded.path } : item,
+                          ),
+                        ),
+                      )
+                    }}
+                  />
+                  {solid.glbPath ? <p className="mt-1 text-sm text-teal">تم رفع ملف المجسم</p> : null}
+                </label>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <button type="button" className="btn rounded-xl border px-4" onClick={() => moveSolid(index, -1)}>
                     أعلى
@@ -356,8 +382,8 @@ export default function LessonEditorPage() {
         </label>
 
         {error ? <p className="text-red-700">{error}</p> : null}
-        <button type="submit" className="btn rounded-xl bg-teal px-4 text-white" disabled={save.isPending}>
-          {save.isPending ? 'جاري الحفظ...' : 'حفظ'}
+        <button type="submit" className="btn btn-teal w-full" disabled={save.isPending}>
+          {save.isPending ? 'جاري الحفظ...' : 'حفظ الدرس'}
         </button>
       </form>
     </section>

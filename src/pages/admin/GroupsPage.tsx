@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import { getAdminToken } from '../../auth/storage'
 
@@ -62,7 +63,9 @@ export default function GroupsPage() {
 
   return (
     <section>
-      <h2 className="text-xl font-semibold">المجموعات</h2>
+      <div className="page-head">
+        <h2>المجموعات</h2>
+      </div>
       {sections.map((capacity) => (
         <div key={capacity} className="mt-6">
           <h3 className="mb-3 font-medium">{capacityLabel[capacity]}</h3>
@@ -70,22 +73,28 @@ export default function GroupsPage() {
             {groups.data
               .filter((group) => group.capacity === capacity)
               .map((group) => (
-                <article key={group.id} className="rounded-2xl bg-white p-4 shadow-sm">
-                  <p className="text-sm text-slate-500">{modeLabel[group.mode]}</p>
+                <article key={group.id} className="card p-4">
+                  <p className="text-sm text-slate-500">اسم المجموعة</p>
                   <h4 className="mt-1 text-lg font-semibold">{group.name}</h4>
-                  <p className="mt-2 tracking-wider">{group.code}</p>
+                  <p className="mt-2 text-slate-600">{modeLabel[group.mode]}</p>
+                  <p className="mt-1 tracking-wider">{group.code}</p>
                   <p className="mt-1 text-sm text-slate-600">{group.studentCount} طالب</p>
-                  <button
-                    type="button"
-                    className="btn mt-3 rounded-xl border border-slate-200 px-4"
-                    onClick={() => {
-                      setEditing(group)
-                      setName(group.name)
-                      setError('')
-                    }}
-                  >
-                    تعديل الاسم
-                  </button>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => {
+                        setEditing(group)
+                        setName(group.name)
+                        setError('')
+                      }}
+                    >
+                      تعديل الاسم
+                    </button>
+                    <Link to={`/admin/groups/${group.id}`} className="btn btn-teal">
+                      الطلاب ورمز QR
+                    </Link>
+                  </div>
                 </article>
               ))}
           </div>
@@ -93,7 +102,7 @@ export default function GroupsPage() {
       ))}
 
       {editing ? (
-        <form className="mt-6 rounded-2xl bg-white p-4 shadow-sm" onSubmit={onSubmit}>
+        <form className="card mt-6 p-4" onSubmit={onSubmit}>
           <h3 className="font-medium">تعديل اسم المجموعة</h3>
           <p className="mt-1 text-sm text-slate-500">الكود وطريقة التعلم يبقيان كما هما.</p>
           <input

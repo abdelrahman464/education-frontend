@@ -42,34 +42,46 @@ export default function StudentLessonPage() {
     if (!lesson.data?.id) {
       return
     }
-    const started = Date.now()
     let usageId = ''
-    void api<{ id: string }>(`/student/lessons/${lesson.data.id}/open`, {
-      token: getStudentToken(),
-      body: {},
-    }).then((result) => {
-      usageId = result.id
-    })
-    const timer = window.setInterval(() => {
+    const sendHeartbeat = (completed = false, resume = false) => {
       if (!usageId) {
         return
       }
       void api(`/student/usage/${usageId}/heartbeat`, {
         token: getStudentToken(),
-        body: { durationSec: Math.round((Date.now() - started) / 1000) },
+        body: { completed, resume },
+        keepalive: true,
       })
-    }, 15000)
+    }
+    void api<{ id: string }>(`/student/lessons/${lesson.data.id}/open`, {
+      token: getStudentToken(),
+      body: {},
+    }).then((result) => {
+      usageId = result.id
+      sendHeartbeat(false, true)
+    })
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        sendHeartbeat()
+      }
+    }, 10000)
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        sendHeartbeat()
+        return
+      }
+      sendHeartbeat(false, true)
+    }
+    const onPageHide = () => {
+      sendHeartbeat(true)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onPageHide)
     return () => {
       window.clearInterval(timer)
-      if (usageId) {
-        void api(`/student/usage/${usageId}/heartbeat`, {
-          token: getStudentToken(),
-          body: {
-            durationSec: Math.round((Date.now() - started) / 1000),
-            completed: true,
-          },
-        })
-      }
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onPageHide)
+      sendHeartbeat(true)
     }
   }, [lesson.data?.id])
 
@@ -85,9 +97,9 @@ export default function StudentLessonPage() {
       return null
     }
     return (
-      <main className="mx-auto min-h-screen max-w-md px-4 py-6">
-        <p className="rounded-2xl bg-white p-6 text-red-700 shadow-sm">{message}</p>
-        <Link to="/home" className="btn mt-4 inline-flex items-center rounded-xl border px-4">
+      <main className="student-shell">
+        <p className="card p-6 text-red-700">{message}</p>
+        <Link to="/home" className="btn btn-ghost mt-4">
           رجوع لدروسي
         </Link>
       </main>
@@ -99,50 +111,55 @@ export default function StudentLessonPage() {
     return null
   }
 
-  return (
-    <main className="mx-auto min-h-screen max-w-3xl px-4 py-6">
-      <Link to="/home" className="btn inline-flex items-center rounded-xl border border-slate-200 px-4">
-        رجوع لدروسي
-      </Link>
-      <h1 className="mt-4 text-2xl font-semibold">{data.title}</h1>
+  const isThree = data.media.type === '3d'
 
-      <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm">
-        <h2 className="font-semibold">الشرح</h2>
+  return (
+    <main className={`student-shell ${isThree ? 'max-w-3xl' : ''}`}>
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="text-2xl font-bold">{data.title}</h1>
+        <Link to="/home" className="text-teal">
+          رجوع لدروسي
+        </Link>
+      </div>
+
+      {data.media.type === 'video' ? (
+        <section className="mt-4 overflow-hidden rounded-2xl bg-navy">
+          {data.media.youtubeId ? (
+            <YoutubePlayer videoId={data.media.youtubeId} />
+          ) : (
+            <p className="p-8 text-center text-white">لم يُضف رابط الفيديو بعد. اسأل المعلم.</p>
+          )}
+        </section>
+      ) : (
+        <section className="mt-4 overflow-hidden rounded-2xl bg-navy p-3">
+          {data.media.solids.length ? (
+            <Suspense fallback={<p className="p-4 text-white">جاري تحميل العارض...</p>}>
+              <SolidViewer solids={data.media.solids} />
+            </Suspense>
+          ) : (
+            <p className="p-6 text-white">لا توجد مجسمات في هذا الدرس.</p>
+          )}
+        </section>
+      )}
+
+      <section className="card mt-4 p-4">
+        <h2 className="font-bold">الشرح</h2>
         <p className="mt-2 whitespace-pre-line leading-8 text-slate-700">{data.explanation}</p>
       </section>
 
-      <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm">
-        <h2 className="font-semibold">القوانين</h2>
+      <section className="card mt-4 p-4">
+        <h2 className="font-bold">القوانين</h2>
         <p className="mt-2 whitespace-pre-line leading-8 text-slate-700">{data.formulas}</p>
       </section>
 
       {data.examples ? (
-        <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm">
-          <h2 className="font-semibold">أمثلة</h2>
+        <section className="card mt-4 p-4">
+          <h2 className="font-bold">أمثلة</h2>
           <p className="mt-2 whitespace-pre-line leading-8 text-slate-700">{data.examples}</p>
         </section>
       ) : null}
 
-      <section className="mt-4">
-        {data.media.type === 'video' ? (
-          data.media.youtubeId ? (
-            <YoutubePlayer videoId={data.media.youtubeId} />
-          ) : (
-            <p className="rounded-2xl bg-white p-4 shadow-sm">لم يُضف رابط الفيديو بعد. اسأل المعلم.</p>
-          )
-        ) : data.media.solids.length ? (
-          <Suspense fallback={<p>جاري تحميل العارض...</p>}>
-            <SolidViewer solids={data.media.solids} />
-          </Suspense>
-        ) : (
-          <p className="rounded-2xl bg-white p-4 shadow-sm">لا توجد مجسمات في هذا الدرس.</p>
-        )}
-      </section>
-
-      <Link
-        to={`/lesson/${data.id}/quiz`}
-        className="btn mt-4 inline-flex items-center rounded-xl bg-navy px-4 text-white"
-      >
+      <Link to={`/lesson/${data.id}/quiz`} className="btn btn-teal mt-5 w-full">
         ابدأ الاختبار (محاولة واحدة)
       </Link>
     </main>

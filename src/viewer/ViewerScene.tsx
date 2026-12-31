@@ -1,4 +1,4 @@
-import { Html, OrbitControls } from '@react-three/drei'
+import { DeviceOrientationControls, Html, OrbitControls, useGLTF } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import {
   IfInSessionMode,
@@ -8,11 +8,13 @@ import {
   useXRRequestHitTest,
 } from '@react-three/xr'
 import { xrStore } from './xrStore'
-import { Suspense, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Matrix4, TOUCH, Vector3, type Group } from 'three'
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { DoubleSide, Matrix4, Plane, TOUCH, Vector3, type Group } from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import PyramidModel from './PyramidModel'
+import { ConeFill, CylinderUnroll, PrismSplit, RevolutionSweep } from './Proofs'
 import ShapeModel from './ShapeModel'
+import { sectionHeight, sectionPolygon, solidExtent } from './section'
 import type { BuiltShape, PartId, ShapeParams, Vec3 } from './types'
 
 type SceneProps = {
@@ -20,6 +22,7 @@ type SceneProps = {
   params: ShapeParams
   built: BuiltShape
   unfold: number
+  section: number
   displayMode: 'solid' | 'transparent' | 'wireframe'
   showFaces: boolean
   showEdges: boolean
@@ -32,10 +35,122 @@ type SceneProps = {
   cameraGoal: Vec3
   cameraNonce: number
   orbit: boolean
+  quizMode?: boolean
+  visibleLabels?: string[]
+  glbUrl?: string
+  proof?: string
+  proofProgress?: number
+  vrMode?: boolean
   onSelect: (part: PartId) => void
   onDragParam: (param: string, next: number) => void
   onOrbit: (enabled: boolean) => void
   controlsRef: RefObject<OrbitControlsImpl | null>
+}
+
+function VrCameraSetup({ enabled, targetY }: { enabled: boolean; targetY: number }) {
+  const { camera } = useThree()
+  useEffect(() => {
+    if (!enabled) {
+      return
+    }
+    camera.position.set(0, targetY + 1.4, 9)
+    camera.lookAt(0, targetY, 0)
+  }, [camera, enabled, targetY])
+  return null
+}
+
+function VrLookControls({ enabled, targetY }: { enabled: boolean; targetY: number }) {
+  const { camera, gl } = useThree()
+  const [gyro, setGyro] = useState(false)
+
+  useEffect(() => {
+    if (!enabled) {
+      return
+    }
+    const onOrient = (event: DeviceOrientationEvent) => {
+      if (event.alpha !== null || event.beta !== null || event.gamma !== null) {
+        setGyro(true)
+      }
+    }
+    window.addEventListener('deviceorientation', onOrient)
+    return () => window.removeEventListener('deviceorientation', onOrient)
+  }, [enabled])
+
+  useEffect(() => {
+    if (!enabled || gyro) {
+      return
+    }
+    const element = gl.domElement
+    let dragging = false
+    let lastX = 0
+    let lastY = 0
+    const onDown = (event: PointerEvent) => {
+      dragging = true
+      lastX = event.clientX
+      lastY = event.clientY
+    }
+    const onMove = (event: PointerEvent) => {
+      if (!dragging) {
+        return
+      }
+      camera.rotation.y -= (event.clientX - lastX) * 0.005
+      camera.rotation.x -= (event.clientY - lastY) * 0.005
+      camera.rotation.x = Math.max(-1.2, Math.min(1.2, camera.rotation.x))
+      lastX = event.clientX
+      lastY = event.clientY
+    }
+    const onUp = () => {
+      dragging = false
+    }
+    element.addEventListener('pointerdown', onDown)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    camera.lookAt(0, targetY, 0)
+    return () => {
+      element.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+  }, [camera, enabled, gl, gyro, targetY])
+
+  if (!enabled || !gyro) {
+    return null
+  }
+  return <DeviceOrientationControls />
+}
+
+function StereoRig({ enabled }: { enabled: boolean }) {
+  const { gl, scene, camera } = useThree()
+  const offset = useMemo(() => new Vector3(), [])
+  useFrame(() => {
+    if (!enabled) {
+      gl.render(scene, camera)
+      return
+    }
+    const eye = 0.35
+    const width = gl.domElement.width
+    const height = gl.domElement.height
+    const half = width / 2
+    gl.setScissorTest(true)
+
+    offset.set(-eye, 0, 0).applyQuaternion(camera.quaternion)
+    camera.position.add(offset)
+    gl.setViewport(0, 0, half, height)
+    gl.setScissor(0, 0, half, height)
+    gl.render(scene, camera)
+    camera.position.sub(offset)
+
+    offset.set(eye, 0, 0).applyQuaternion(camera.quaternion)
+    camera.position.add(offset)
+    gl.setViewport(half, 0, half, height)
+    gl.setScissor(half, 0, half, height)
+    gl.render(scene, camera)
+    camera.position.sub(offset)
+
+    gl.setScissorTest(false)
+    gl.setViewport(0, 0, width, height)
+  }, 1)
+  return null
 }
 
 function CameraRig({
@@ -73,17 +188,33 @@ function MeasureLabels({
   built,
   showLabels,
   selected,
+  visibleLabels,
 }: {
   built: BuiltShape
   showLabels: boolean
   selected: PartId | null
+  visibleLabels?: string[]
 }) {
   if (!showLabels) {
     return null
   }
+  const labels = visibleLabels?.length
+    ? built.labels.filter((item) => visibleLabels.includes(item.part))
+    : built.labels
+  const placed: Vec3[] = []
+  const spread = labels.map((item) => {
+    const position: Vec3 = [...item.position]
+    for (const other of placed) {
+      if (Math.hypot(position[0] - other[0], position[1] - other[1], position[2] - other[2]) < 0.9) {
+        position[1] += 0.75
+      }
+    }
+    placed.push(position)
+    return { ...item, position }
+  })
   return (
     <>
-      {built.labels.map((item, index) => (
+      {spread.map((item, index) => (
         <Html
           key={`${item.part}-${index}`}
           position={item.position}
@@ -156,41 +287,96 @@ function ARPlacer({ children }: { children: ReactNode }) {
   )
 }
 
+function GlbModel({ url }: { url: string }) {
+  const gltf = useGLTF(url)
+  return <primitive object={gltf.scene.clone()} />
+}
+
+function SectionCap({ points }: { points: Vec3[] }) {
+  const positions = useMemo(() => {
+    const triangles: number[] = []
+    for (let i = 1; i < points.length - 1; i += 1) {
+      triangles.push(...points[0], ...points[i], ...points[i + 1])
+    }
+    return new Float32Array(triangles)
+  }, [points])
+  if (points.length < 3) {
+    return null
+  }
+  return (
+    <mesh>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+      </bufferGeometry>
+      <meshStandardMaterial color="#F59E0B" transparent opacity={0.72} side={DoubleSide} />
+    </mesh>
+  )
+}
+
 function SceneContent(props: SceneProps) {
+  const extent = solidExtent(props.built, props.params)
+  const cutY = props.section > 0 ? sectionHeight(props.section, extent.min, extent.max) : null
+  const clipPlanes = useMemo(
+    () => (cutY === null ? undefined : [new Plane(new Vector3(0, -1, 0), cutY)]),
+    [cutY],
+  )
+  const cap = cutY === null ? [] : sectionPolygon(props.built, cutY)
   const height = props.params.height ?? props.params.size ?? props.params.radius ?? 4
-  const model =
-    props.shapeId === 'squarePyramid' ? (
-      <PyramidModel
-        side={props.params.side}
-        height={props.params.height}
-        slant={Math.hypot(props.params.height, props.params.side / 2)}
-        unfold={props.unfold}
-        displayMode={props.displayMode}
-        showFaces={props.showFaces}
-        showEdges={props.showEdges}
-        showVertices={props.showVertices}
-        selected={props.selected}
-        showTriangle={props.showTriangle}
-        triangleLift={props.triangleLift}
-        onSelect={props.onSelect}
-        onDragHeight={(next) => props.onDragParam('height', next)}
-        onDragSide={(next) => props.onDragParam('side', next)}
-        orbitEnabled={props.onOrbit}
-      />
-    ) : (
-      <ShapeModel
-        built={props.built}
-        displayMode={props.displayMode}
-        showFaces={props.showFaces}
-        showEdges={props.showEdges}
-        showVertices={props.showVertices}
-        selected={props.selected}
-        unfold={props.unfold}
-        onSelect={props.onSelect}
-        onDragParam={props.onDragParam}
-        orbitEnabled={props.onOrbit}
-      />
-    )
+  const proofProgress = props.proofProgress ?? 0
+  const proofModel =
+    props.proof === 'prismSplit' ? (
+      <PrismSplit params={props.params} progress={proofProgress} />
+    ) : props.proof === 'coneFill' ? (
+      <ConeFill params={props.params} progress={proofProgress} />
+    ) : props.proof === 'cylinderUnroll' ? (
+      <CylinderUnroll params={props.params} progress={proofProgress} />
+    ) : props.proof === 'revolutionRectangle' ? (
+      <RevolutionSweep params={props.params} kind="rectangle" progress={proofProgress} />
+    ) : props.proof === 'revolutionTriangle' ? (
+      <RevolutionSweep params={props.params} kind="triangle" progress={proofProgress} />
+    ) : props.proof === 'revolutionSemicircle' ? (
+      <RevolutionSweep params={props.params} kind="semicircle" progress={proofProgress} />
+    ) : null
+  const model = proofModel ? (
+    proofModel
+  ) : props.glbUrl ? (
+    <GlbModel url={props.glbUrl} />
+  ) : props.shapeId === 'squarePyramid' ? (
+    <PyramidModel
+      side={props.params.side}
+      height={props.params.height}
+      slant={Math.hypot(props.params.height, props.params.side / 2)}
+      unfold={props.unfold}
+      displayMode={props.displayMode}
+      showFaces={props.showFaces}
+      showEdges={props.showEdges}
+      showVertices={props.showVertices}
+      selected={props.selected}
+      showTriangle={props.showTriangle && !props.quizMode}
+      triangleLift={props.triangleLift}
+      onSelect={props.onSelect}
+      onDragHeight={(next) => props.onDragParam('height', next)}
+      onDragSide={(next) => props.onDragParam('side', next)}
+      orbitEnabled={props.onOrbit}
+      clipPlanes={clipPlanes}
+      hideHandles={props.quizMode}
+    />
+  ) : (
+    <ShapeModel
+      built={props.built}
+      displayMode={props.displayMode}
+      showFaces={props.showFaces}
+      showEdges={props.showEdges}
+      showVertices={props.showVertices}
+      selected={props.selected}
+      unfold={props.unfold}
+      onSelect={props.onSelect}
+      onDragParam={props.onDragParam}
+      orbitEnabled={props.onOrbit}
+      clipPlanes={clipPlanes}
+      hideHandles={props.quizMode}
+    />
+  )
 
   return (
     <>
@@ -203,27 +389,49 @@ function SceneContent(props: SceneProps) {
         shadow-mapSize-height={1024}
       />
       <hemisphereLight args={['#ffffff', '#dbe4ee', 0.45]} />
-      <IfInSessionMode deny={['immersive-ar', 'immersive-vr']}>
+      <IfInSessionMode deny="immersive-ar">
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
           <circleGeometry args={[14, 48]} />
           <meshStandardMaterial color="#e8eef5" />
         </mesh>
         {model}
-        {props.unfold < 0.02 ? (
-          <MeasureLabels built={props.built} showLabels={props.showLabels || props.showMeasures} selected={props.selected} />
+        {cutY !== null ? (
+          <>
+            <mesh position={[0, cutY, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <planeGeometry args={[10, 10]} />
+              <meshStandardMaterial color="#F59E0B" transparent opacity={0.12} side={2} />
+            </mesh>
+            <SectionCap points={cap} />
+          </>
         ) : null}
-        <OrbitControls
-          ref={props.controlsRef}
-          makeDefault
-          enabled={props.orbit}
-          enablePan
-          enableZoom
-          enableRotate
-          minDistance={4}
-          maxDistance={28}
-          touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }}
-        />
-        <CameraRig goal={props.cameraGoal} nonce={props.cameraNonce} targetY={height / 2} />
+        {props.unfold < 0.02 ? (
+          <MeasureLabels
+            built={props.built}
+            showLabels={props.showLabels || props.showMeasures}
+            selected={props.selected}
+            visibleLabels={props.quizMode ? props.visibleLabels : undefined}
+          />
+        ) : null}
+        <VrCameraSetup enabled={Boolean(props.vrMode)} targetY={height / 2} />
+        {props.vrMode ? (
+          <VrLookControls enabled targetY={height / 2} />
+        ) : (
+          <OrbitControls
+            ref={props.controlsRef}
+            makeDefault
+            enabled={props.orbit}
+            enablePan
+            enableZoom
+            enableRotate
+            minDistance={4}
+            maxDistance={28}
+            touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }}
+          />
+        )}
+        {props.vrMode ? null : (
+          <CameraRig goal={props.cameraGoal} nonce={props.cameraNonce} targetY={height / 2} />
+        )}
+        {props.vrMode ? <StereoRig enabled /> : null}
       </IfInSessionMode>
       <IfInSessionMode allow="immersive-ar">
         <ARPlacer>{model}</ARPlacer>
@@ -238,10 +446,11 @@ export default function ViewerScene(props: SceneProps) {
       shadows
       dpr={[1, 1.5]}
       camera={{ position: [9, 6, 9], fov: 42 }}
-      gl={{ antialias: true, alpha: true }}
-      style={{ touchAction: 'none' }}
+      gl={{ antialias: true, alpha: true, preserveDrawingBuffer: true }}
+      style={{ touchAction: 'none', width: '100%', height: '100%' }}
       onCreated={({ gl }) => {
         gl.domElement.style.touchAction = 'none'
+        gl.localClippingEnabled = true
       }}
     >
       <XR store={xrStore}>

@@ -48,63 +48,72 @@ export default function LessonsPage() {
 
   return (
     <section>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">الدروس</h2>
-        <Link to="/admin/lessons/new" className="btn inline-flex items-center rounded-xl bg-teal px-4 text-white">
-          درس جديد
+      <div className="page-head">
+        <h2>الدروس</h2>
+        <Link to="/admin/lessons/new" className="btn btn-teal">
+          إضافة درس
         </Link>
       </div>
 
       {!lessons.data?.length ? (
-        <p className="mt-4 rounded-2xl bg-white p-4">لا توجد دروس بعد.</p>
+        <p className="card mt-4 p-4">لا توجد دروس بعد.</p>
       ) : (
-        <div className="mt-4 space-y-3">
-          {lessons.data.map((lesson, index) => (
-            <article key={lesson.id} className="rounded-2xl bg-white p-4 shadow-sm">
-              <p className="text-sm text-slate-500">
-                {index + 1} · {lesson.status === 'published' ? 'منشور' : 'مسودة'} · {lesson.code}
-              </p>
-              <h3 className="mt-1 text-lg font-semibold">{lesson.title}</h3>
-              <p className="mt-1 text-sm text-slate-600">
-                {lesson.groupNames.filter(Boolean).join('، ') || 'غير معيّن لمجموعة'}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Link
-                  to={`/admin/lessons/${lesson.id}`}
-                  className="btn inline-flex items-center rounded-xl bg-navy px-4 text-white"
-                >
-                  تعديل
-                </Link>
-                <button
-                  type="button"
-                  className="btn rounded-xl border px-4"
-                  disabled={index === 0 || reorder.isPending}
-                  onClick={() => reorder.mutate({ id: lesson.id, direction: 'up' })}
-                >
-                  أعلى
-                </button>
-                <button
-                  type="button"
-                  className="btn rounded-xl border px-4"
-                  disabled={index === lessons.data.length - 1 || reorder.isPending}
-                  onClick={() => reorder.mutate({ id: lesson.id, direction: 'down' })}
-                >
-                  أسفل
-                </button>
-                <button
-                  type="button"
-                  className="btn rounded-xl border px-4"
-                  onClick={() => {
-                    if (window.confirm('حذف هذا الدرس؟')) {
-                      remove.mutate(lesson.id)
-                    }
-                  }}
-                >
-                  حذف
-                </button>
-              </div>
-            </article>
-          ))}
+        <div className="card mt-4 overflow-x-auto">
+          <table className="responsive-table w-full text-right">
+            <thead>
+              <tr className="border-b border-slate-100 text-sm">
+                <th className="p-3">الترتيب</th>
+                <th className="p-3">الدرس</th>
+                <th className="p-3">المجموعات</th>
+                <th className="p-3">الحالة</th>
+                <th className="p-3">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lessons.data.map((lesson, index) => (
+                <tr key={lesson.id} className="border-b border-slate-50">
+                  <td className="p-3" data-label="الترتيب">
+                    <div className="flex items-center gap-2">
+                      <span>{index + 1}</span>
+                      <button
+                        type="button"
+                        className="btn btn-ghost px-3"
+                        disabled={index === 0 || reorder.isPending}
+                        onClick={() => reorder.mutate({ id: lesson.id, direction: 'up' })}
+                      >
+                        ▲
+                      </button>
+                    </div>
+                  </td>
+                  <td className="p-3 font-semibold" data-label="الدرس">{lesson.title}</td>
+                  <td className="p-3" data-label="المجموعات">
+                    {lesson.groupNames.filter(Boolean).join('، ') || 'غير معيّن'}
+                  </td>
+                  <td className="p-3" data-label="الحالة">
+                    {lesson.status === 'published' ? 'منشور' : 'مسودة'}
+                  </td>
+                  <td className="p-3" data-label="إجراءات">
+                    <div className="flex flex-wrap gap-2">
+                      <Link to={`/admin/lessons/${lesson.id}`} className="text-teal">
+                        تعديل
+                      </Link>
+                      <button
+                        type="button"
+                        className="text-red-700"
+                        onClick={() => {
+                          if (window.confirm('حذف هذا الدرس؟')) {
+                            remove.mutate(lesson.id)
+                          }
+                        }}
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
       {remove.isError ? (

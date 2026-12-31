@@ -25,6 +25,9 @@ export function lerp3(a: Vec3, b: Vec3, t: number): Vec3 {
 }
 
 export function formatCm(value: number, digits = 1) {
+  if (!Number.isFinite(value)) {
+    return '—'
+  }
   const rounded = Number(value.toFixed(digits))
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(digits)
 }

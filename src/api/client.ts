@@ -1,5 +1,6 @@
-const API_URL =
-  import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:3000' : '')
+import { getApiUrl } from './base'
+
+const API_URL = getApiUrl()
 
 export class ApiError extends Error {
   status: number
@@ -15,6 +16,7 @@ type Options = {
   body?: unknown
   token?: string | null
   form?: FormData
+  keepalive?: boolean
 }
 
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
@@ -30,6 +32,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     method: options.method ?? (options.body || options.form ? 'POST' : 'GET'),
     headers,
     body: options.form ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined),
+    keepalive: options.keepalive,
   })
 
   const text = await response.text()

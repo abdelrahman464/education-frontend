@@ -29,13 +29,12 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4">
-      <form className="rounded-2xl bg-white p-6 shadow-sm" onSubmit={onSubmit}>
-        <h1 className="text-2xl font-semibold">لوحة الباحث</h1>
+    <main className="flex min-h-screen items-center justify-center bg-navy px-4">
+      <form className="card w-full max-w-md p-6" onSubmit={onSubmit}>
+        <h1 className="text-center text-2xl font-bold">لوحة الباحث</h1>
         <label className="mt-6 block">
           <span className="mb-2 block">البريد الإلكتروني</span>
           <input
-            className="h-12 w-full rounded-xl border border-slate-200 px-3"
             type="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -45,7 +44,6 @@ export default function AdminLoginPage() {
         <label className="mt-4 block">
           <span className="mb-2 block">كلمة المرور</span>
           <input
-            className="h-12 w-full rounded-xl border border-slate-200 px-3"
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -53,11 +51,7 @@ export default function AdminLoginPage() {
           />
         </label>
         {error ? <p className="mt-3 text-red-700">{error}</p> : null}
-        <button
-          type="submit"
-          className="btn mt-6 w-full rounded-xl bg-navy px-4 font-semibold text-white"
-          disabled={login.isPending}
-        >
+        <button type="submit" className="btn btn-teal mt-6 w-full" disabled={login.isPending}>
           {login.isPending ? 'جاري الدخول...' : 'دخول'}
         </button>
       </form>

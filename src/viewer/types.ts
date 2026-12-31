@@ -103,6 +103,17 @@ export type LessonSolid = {
   shapeId: string
   caption: string
   params: ShapeParams
+  glbPath?: string
+}
+
+export type QuizAttachment = {
+  kind: 'none' | 'image' | 'solid'
+  imagePath?: string
+  snapshotPath?: string
+  shapeId?: string
+  params?: ShapeParams
+  display?: 'static' | 'rotatable'
+  visibleLabels?: string[]
 }
 
 export const PART_COLORS: Record<PartId, string> = {

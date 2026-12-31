@@ -1,6 +1,6 @@
 import { Line } from '@react-three/drei'
 import { useMemo } from 'react'
-import { DoubleSide } from 'three'
+import { DoubleSide, type Plane } from 'three'
 import { lerp3, midpoint, pyramidPoints } from './geometry'
 import { PART_COLORS } from './shapes/squarePyramid'
 import type { PartId, Vec3 } from './types'
@@ -23,6 +23,8 @@ type Props = {
   onDragHeight: (next: number) => void
   onDragSide: (next: number) => void
   orbitEnabled: (enabled: boolean) => void
+  clipPlanes?: Plane[]
+  hideHandles?: boolean
 }
 
 function Face({
@@ -31,6 +33,7 @@ function Face({
   opacity,
   visible,
   wireframe,
+  clipPlanes,
   onClick,
 }: {
   points: Vec3[]
@@ -38,6 +41,7 @@ function Face({
   opacity: number
   visible: boolean
   wireframe: boolean
+  clipPlanes?: Plane[]
   onClick: () => void
 }) {
   const positions = useMemo(() => new Float32Array(points.flat()), [points])
@@ -62,6 +66,7 @@ function Face({
         wireframe={wireframe}
         roughness={0.45}
         metalness={0.05}
+        clippingPlanes={clipPlanes}
       />
     </mesh>
   )
@@ -83,6 +88,8 @@ export default function PyramidModel({
   onDragHeight,
   onDragSide,
   orbitEnabled,
+  clipPlanes,
+  hideHandles,
 }: Props) {
   const { apex, base } = pyramidPoints(side, height)
   const folded = unfold < 0.02
@@ -115,6 +122,7 @@ export default function PyramidModel({
         opacity={opacity}
         visible={showFaces}
         wireframe={wireframe}
+        clipPlanes={clipPlanes}
         onClick={() => onSelect('base')}
       />
       <Face
@@ -123,6 +131,7 @@ export default function PyramidModel({
         opacity={opacity}
         visible={showFaces}
         wireframe={wireframe}
+        clipPlanes={clipPlanes}
         onClick={() => onSelect('base')}
       />
       {faces.map((face, index) => (
@@ -133,6 +142,7 @@ export default function PyramidModel({
           opacity={opacity}
           visible={showFaces}
           wireframe={wireframe}
+          clipPlanes={clipPlanes}
           onClick={() => onSelect('face')}
         />
       ))}
@@ -232,7 +242,7 @@ export default function PyramidModel({
           ))
         : null}
 
-      {folded ? (
+      {folded && !hideHandles ? (
         <>
           <mesh
             position={[0, height, 0]}

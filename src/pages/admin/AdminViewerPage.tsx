@@ -1,11 +1,11 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { shapeList } from '../../viewer/registry'
+import { studyShapeList } from '../../viewer/registry'
 
 const SolidViewer = lazy(() => import('../../viewer/SolidViewer'))
 
 export default function AdminViewerPage() {
   const [shapeId, setShapeId] = useState('squarePyramid')
-  const shape = shapeList.find((item) => item.id === shapeId) ?? shapeList[0]
+  const shape = studyShapeList.find((item) => item.id === shapeId) ?? studyShapeList[0]
   const solids = useMemo(
     () => [
       {
@@ -27,7 +27,7 @@ export default function AdminViewerPage() {
           value={shapeId}
           onChange={(event) => setShapeId(event.target.value)}
         >
-          {shapeList.map((item) => (
+          {studyShapeList.map((item) => (
             <option key={item.id} value={item.id}>
               {item.title}
             </option>

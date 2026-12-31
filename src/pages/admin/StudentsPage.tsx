@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import { getAdminToken } from '../../auth/storage'
 
@@ -110,10 +111,17 @@ export default function StudentsPage() {
 
   return (
     <section>
-      <h2 className="text-xl font-semibold">الطلاب</h2>
+      <div className="page-head">
+        <h2>الطلاب</h2>
+        <div className="page-actions">
+          <Link to="/admin/qr" className="btn btn-ghost">
+            طباعة البطاقات
+          </Link>
+        </div>
+      </div>
 
       <form
-        className="mt-4 flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm sm:flex-row"
+        className="card mt-4 flex flex-col gap-3 p-4 sm:flex-row"
         onSubmit={(event) => {
           event.preventDefault()
           if (!newGroupId) {
@@ -123,11 +131,7 @@ export default function StudentsPage() {
           createStudent.mutate()
         }}
       >
-        <select
-          className="h-12 flex-1 rounded-xl border border-slate-200 px-3"
-          value={newGroupId}
-          onChange={(event) => setNewGroupId(event.target.value)}
-        >
+        <select value={newGroupId} onChange={(event) => setNewGroupId(event.target.value)}>
           <option value="">اختر المجموعة</option>
           {groups.data?.map((group) => (
             <option key={group.id} value={group.id}>
@@ -135,16 +139,16 @@ export default function StudentsPage() {
             </option>
           ))}
         </select>
-        <button type="submit" className="btn rounded-xl bg-teal px-4 text-white">
+        <button type="submit" className="btn btn-teal">
           إضافة طالب
         </button>
       </form>
 
-      <form className="mt-3 rounded-2xl bg-white p-4 shadow-sm" onSubmit={onImport}>
+      <form className="card mt-3 p-4" onSubmit={onImport}>
         <p className="text-sm text-slate-600">استيراد CSV بعمود groupCode</p>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-          <input name="file" type="file" accept=".csv,text/csv" className="h-12 flex-1" />
-          <button type="submit" className="btn rounded-xl border border-slate-200 px-4">
+          <input name="file" type="file" accept=".csv,text/csv" className="flex-1" />
+          <button type="submit" className="btn btn-ghost">
             استيراد CSV
           </button>
         </div>
@@ -153,7 +157,6 @@ export default function StudentsPage() {
 
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <input
-          className="h-12 flex-1 rounded-xl border border-slate-200 px-3"
           placeholder="بحث بالكود"
           value={q}
           onChange={(event) => {
@@ -162,7 +165,6 @@ export default function StudentsPage() {
           }}
         />
         <select
-          className="h-12 rounded-xl border border-slate-200 px-3"
           value={groupId}
           onChange={(event) => {
             setPage(1)
@@ -182,11 +184,11 @@ export default function StudentsPage() {
       {students.isLoading ? <p className="mt-4">جاري التحميل...</p> : null}
       {students.isError ? <p className="mt-4 text-red-700">تعذر تحميل الطلاب.</p> : null}
       {students.data && students.data.items.length === 0 ? (
-        <p className="mt-4 rounded-2xl bg-white p-4">لا يوجد طلاب مطابقون.</p>
+        <p className="card mt-4 p-4">لا يوجد طلاب مطابقون.</p>
       ) : null}
 
-      <div className="mt-4 overflow-x-auto rounded-2xl bg-white shadow-sm">
-        <table className="w-full min-w-[640px] text-right">
+      <div className="card mt-4 overflow-x-auto">
+        <table className="responsive-table w-full text-right">
           <thead>
             <tr className="border-b border-slate-100 text-sm text-slate-500">
               <th className="p-3">الكود</th>
@@ -198,10 +200,10 @@ export default function StudentsPage() {
           <tbody>
             {students.data?.items.map((student) => (
               <tr key={student.id} className="border-b border-slate-50">
-                <td className="p-3 tracking-wider">{student.code}</td>
-                <td className="p-3">
+                <td className="p-3 tracking-wider" data-label="الكود">{student.code}</td>
+                <td className="p-3" data-label="المجموعة">
                   <select
-                    className="h-11 rounded-lg border border-slate-200 px-2"
+                    className="h-12 rounded-xl border border-slate-200 px-2"
                     value={student.groupId}
                     onChange={(event) =>
                       moveStudent.mutate({ id: student.id, nextGroupId: event.target.value })
@@ -214,19 +216,27 @@ export default function StudentsPage() {
                     ))}
                   </select>
                 </td>
-                <td className="p-3 text-sm">
+                <td className="p-3" data-label="آخر دخول">
                   {student.lastLoginAt
                     ? new Date(student.lastLoginAt).toLocaleString('ar-EG')
                     : '—'}
                 </td>
-                <td className="p-3">
-                  <button
-                    type="button"
-                    className="btn rounded-xl border border-slate-200 px-3"
-                    onClick={() => removeStudent.mutate(student.id)}
-                  >
-                    حذف
-                  </button>
+                <td className="p-3" data-label="إجراءات">
+                  <div className="flex flex-wrap gap-2">
+                    <Link to={`/admin/students/${student.id}`} className="btn btn-ghost px-3">
+                      سجل الدخول
+                    </Link>
+                    <Link to="/admin/qr" className="btn btn-ghost px-3">
+                      QR
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn btn-ghost px-3"
+                      onClick={() => removeStudent.mutate(student.id)}
+                    >
+                      حذف
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -234,7 +244,7 @@ export default function StudentsPage() {
         </table>
       </div>
 
-      <div className="mt-4 flex items-center justify-between">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           className="btn rounded-xl border border-slate-200 px-4"

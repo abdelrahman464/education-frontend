@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
 import { getAdminToken } from '../../auth/storage'
 
@@ -23,42 +24,45 @@ export default function QrPage() {
 
   return (
     <section>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">رموز QR</h2>
-        <button type="button" className="btn rounded-xl bg-teal px-4 text-white" onClick={() => window.print()}>
+      <div className="page-head">
+        <h2>رموز QR</h2>
+        <button type="button" className="btn btn-teal" onClick={() => window.print()}>
           طباعة
         </button>
       </div>
 
       <h3 className="mt-6 font-medium">المجموعات</h3>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {qr.data.groups.map((group) => (
-          <article key={group.id} className="rounded-2xl bg-white p-4 text-center shadow-sm">
-            <p className="font-medium">{group.name}</p>
+          <article key={group.id} className="rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-center">
+            <img src={group.qr} alt={`رمز ${group.code}`} className="mx-auto h-36 w-36" />
+            <p className="mt-3 font-medium">{group.name}</p>
             <p className="tracking-wider">{group.code}</p>
-            <img src={group.qr} alt={`رمز ${group.code}`} className="mx-auto mt-3 h-40 w-40" />
+            <Link to={`/admin/groups/${group.id}`} className="btn btn-ghost mt-3 no-print">
+              طلاب المجموعة
+            </Link>
           </article>
         ))}
       </div>
 
       <h3 className="mt-6 font-medium">بطاقات الطلاب</h3>
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {qr.data.students.map((student) => (
-          <article key={student.id} className="rounded-2xl bg-white p-4 text-center shadow-sm">
-            <p className="tracking-wider">{student.code}</p>
+          <article key={student.id} className="rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-center">
+            <img src={student.qr} alt={`رمز ${student.code}`} className="mx-auto h-32 w-32" />
+            <p className="mt-3 tracking-wider">{student.code}</p>
             <p className="text-sm text-slate-500">{student.groupCode}</p>
-            <img src={student.qr} alt={`رمز ${student.code}`} className="mx-auto mt-3 h-32 w-32" />
           </article>
         ))}
       </div>
 
       <h3 className="mt-6 font-medium">الدروس</h3>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {qr.data.lessons.map((lesson) => (
-          <article key={lesson.id} className="rounded-2xl bg-white p-4 text-center shadow-sm">
-            <p className="font-medium">{lesson.title}</p>
+          <article key={lesson.id} className="rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-center">
+            <img src={lesson.qr} alt={`رمز ${lesson.code}`} className="mx-auto h-36 w-36" />
+            <p className="mt-3 font-medium">{lesson.title}</p>
             <p className="tracking-wider">{lesson.code}</p>
-            <img src={lesson.qr} alt={`رمز ${lesson.code}`} className="mx-auto mt-3 h-40 w-40" />
           </article>
         ))}
       </div>

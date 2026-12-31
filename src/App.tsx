@@ -4,6 +4,7 @@ import { getAdminToken, getStudentToken, setPendingLesson } from './auth/storage
 import AdminHomePage from './pages/admin/AdminHomePage'
 import AdminLayout from './pages/admin/AdminLayout'
 import AdminLoginPage from './pages/admin/AdminLoginPage'
+import GroupDetailsPage from './pages/admin/GroupDetailsPage'
 import GroupsPage from './pages/admin/GroupsPage'
 import QrPage from './pages/admin/QrPage'
 import LessonEditorPage from './pages/admin/LessonEditorPage'
@@ -11,12 +12,14 @@ import LessonsPage from './pages/admin/LessonsPage'
 import QuestionsPage from './pages/admin/QuestionsPage'
 import ResultsPage from './pages/admin/ResultsPage'
 import UsagePage from './pages/admin/UsagePage'
+import StudentDetailsPage from './pages/admin/StudentDetailsPage'
 import StudentsPage from './pages/admin/StudentsPage'
 import GroupLoginPage from './pages/GroupLoginPage'
 import LandingPage from './pages/LandingPage'
 import LessonEntryPage from './pages/LessonEntryPage'
 import StudentHomePage from './pages/StudentHomePage'
 import StudentLessonPage from './pages/StudentLessonPage'
+import StudentProfilePage from './pages/StudentProfilePage'
 import StudentQuizPage from './pages/StudentQuizPage'
 
 const AdminViewerPage = lazy(() => import('./pages/admin/AdminViewerPage'))
@@ -52,6 +55,14 @@ export default function App() {
         }
       />
       <Route
+        path="/profile"
+        element={
+          <RequireStudent>
+            <StudentProfilePage />
+          </RequireStudent>
+        }
+      />
+      <Route
         path="/lesson/:lessonId"
         element={
           <RequireStudent>
@@ -78,7 +89,9 @@ export default function App() {
       >
         <Route index element={<AdminHomePage />} />
         <Route path="groups" element={<GroupsPage />} />
+        <Route path="groups/:groupId" element={<GroupDetailsPage />} />
         <Route path="students" element={<StudentsPage />} />
+        <Route path="students/:studentId" element={<StudentDetailsPage />} />
         <Route
           path="viewer"
           element={

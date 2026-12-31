@@ -33,8 +33,10 @@ const PI = Math.PI
 function steps(title: string, captions: [string, string, string]): GuidedStep[] {
   return [
     { id: 'parts', title: `أجزاء ${title}`, caption: captions[0], camera: [9, 6, 9], highlight: ['face', 'base', 'edge'] },
-    { id: 'measure', title: 'القياسات', caption: captions[1], camera: [10, 3, 0.2], highlight: ['height', 'radius', 'base'] },
-    { id: 'formula', title: 'المساحة والحجم', caption: captions[2], camera: [8, 8, 8], highlight: ['base', 'height', 'face'] },
+    { id: 'height', title: 'الارتفاع والقياسات', caption: captions[1], camera: [10, 3, 0.2], highlight: ['height', 'radius', 'base'] },
+    { id: 'slant', title: 'القطع المميز', caption: captions[1], camera: [0.2, 3, 10], highlight: ['slant', 'radius', 'diameter'] },
+    { id: 'area', title: 'المساحة', caption: captions[2], camera: [8, 8, 8], highlight: ['base', 'face'] },
+    { id: 'volume', title: 'الحجم', caption: captions[2], camera: [9, 5, 7], highlight: ['base', 'height'] },
   ]
 }
 
