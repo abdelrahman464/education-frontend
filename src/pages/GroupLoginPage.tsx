@@ -19,6 +19,8 @@ export default function GroupLoginPage() {
   const [studentCode, setStudentCode] = useState('')
   const [error, setError] = useState('')
   const [scanError, setScanError] = useState('')
+  const [scanHint, setScanHint] = useState('')
+  const [readingPhoto, setReadingPhoto] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -30,9 +32,9 @@ export default function GroupLoginPage() {
   })
 
   const login = useMutation({
-    mutationFn: () =>
+    mutationFn: (code: string) =>
       api<LoginResponse>('/auth/student/login', {
-        body: { groupCode, studentCode },
+        body: { groupCode, studentCode: code },
       }),
     onSuccess: (data) => {
       setStudentSession(data.token, data.student.groupCode)
@@ -116,23 +118,29 @@ export default function GroupLoginPage() {
       return
     }
     setScanError('')
+    setScanHint('')
+    setReadingPhoto(true)
     try {
       const raw = await decodeQrFromFile(file)
       const code = raw ? extractStudentCode(raw) : null
       if (!code) {
-        setScanError('لم يظهر كود الطالب في الصورة. حاول مرة أخرى أو اكتبه يدوياً.')
+        setScanError('لم يظهر رمز QR في الصورة. صوّر المربع على بطاقة الطالب، أو اكتب الكود يدوياً.')
         return
       }
       setStudentCode(code)
+      setScanHint(`تم قراءة الكود ${code}. جاري الدخول...`)
+      login.mutate(code)
     } catch {
-      setScanError('تعذر قراءة الصورة. اكتب الكود يدوياً.')
+      setScanError('تعذر قراءة الصورة. صوّر رمز QR بوضوح، أو اكتب الكود يدوياً.')
+    } finally {
+      setReadingPhoto(false)
     }
   }
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
     setError('')
-    login.mutate()
+    login.mutate(studentCode)
   }
 
   if (groupQuery.isLoading) {
@@ -205,16 +213,21 @@ export default function GroupLoginPage() {
             امسح بطاقتك بالكاميرا
           </button>
         )}
-        <label className="btn btn-ghost mt-3 w-full cursor-pointer">
-          صوّر الكود ثم اختر الصورة
+        <label className="btn btn-ghost relative mt-3 w-full cursor-pointer overflow-hidden">
+          {readingPhoto ? 'جاري قراءة رمز QR...' : 'صوّر رمز QR في البطاقة'}
           <input
-            className="sr-only"
+            className="file-overlay"
             type="file"
             accept="image/*"
-            capture="environment"
+            aria-label="صوّر رمز QR في البطاقة"
+            disabled={readingPhoto || login.isPending}
             onChange={(event) => void onCapture(event)}
           />
         </label>
+        <p className="mt-2 text-sm leading-7 text-slate-600">
+          صوّر المربع الأسود والأبيض على بطاقة الطالب، ثم اختر الصورة. الكود المكتوب لا يُقرأ من الصورة.
+        </p>
+        {scanHint ? <p className="mt-3 text-sm text-teal">{scanHint}</p> : null}
         {scanError ? <p className="mt-3 text-sm text-red-700">{scanError}</p> : null}
       </section>
     </main>
