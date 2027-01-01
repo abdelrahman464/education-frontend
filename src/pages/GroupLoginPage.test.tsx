@@ -26,9 +26,9 @@ describe('GroupLoginPage', () => {
     )
 
     expect(await screen.findByText('المجموعة G-7K2M')).toBeInTheDocument()
-    expect(screen.getByText('صوّر رمز QR في البطاقة')).toBeInTheDocument()
-    expect(screen.getByLabelText('صوّر رمز QR في البطاقة')).toHaveAttribute('type', 'file')
-    expect(screen.getByText(/الكود المكتوب لا يُقرأ من الصورة/)).toBeInTheDocument()
+    expect(screen.getByText('امسح بطاقتك بالكاميرا')).toBeInTheDocument()
+    expect(screen.queryByText('صوّر رمز QR في البطاقة')).not.toBeInTheDocument()
+    expect(screen.queryByText(/الكود المكتوب لا يُقرأ من الصورة/)).not.toBeInTheDocument()
     expect(screen.queryByText(/مرتفعة/)).not.toBeInTheDocument()
     expect(screen.queryByText(/مجسمات/)).not.toBeInTheDocument()
   })

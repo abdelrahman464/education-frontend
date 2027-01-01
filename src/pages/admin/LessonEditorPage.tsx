@@ -77,7 +77,15 @@ export default function LessonEditorPage() {
     setFormulas(existing.data.formulas)
     setExamples(existing.data.examples)
     setYoutubeUrl(existing.data.youtubeUrl)
-    setSolids(existing.data.solids.length ? existing.data.solids : [emptySolid()])
+    setSolids(
+      existing.data.solids.length
+        ? existing.data.solids.map((solid) => ({
+            ...solid,
+            params: solid.params ?? {},
+            glbPath: solid.glbPath ?? '',
+          }))
+        : [emptySolid()],
+    )
     setGroupIds(existing.data.groupIds)
     setSetIds(existing.data.setIds ?? [])
     setStatus(existing.data.status)
@@ -90,7 +98,12 @@ export default function LessonEditorPage() {
       formulas,
       examples,
       youtubeUrl,
-      solids,
+      solids: solids.map((solid) => ({
+        shapeId: solid.shapeId,
+        caption: solid.caption,
+        params: solid.params ?? {},
+        glbPath: solid.glbPath ?? '',
+      })),
       groupIds,
       status,
     }),
@@ -257,12 +270,12 @@ export default function LessonEditorPage() {
                         min={param.min}
                         max={param.max}
                         step={param.step}
-                        value={solid.params[param.key] ?? param.min}
+                        value={solid.params?.[param.key] ?? param.min}
                         onChange={(event) =>
                           setSolids((current) =>
                             current.map((item, itemIndex) =>
                               itemIndex === index
-                                ? { ...item, params: { ...item.params, [param.key]: Number(event.target.value) } }
+                                ? { ...item, params: { ...(item.params ?? {}), [param.key]: Number(event.target.value) } }
                                 : item,
                             ),
                           )

@@ -543,7 +543,7 @@ export default function QuestionsPage() {
                     className="btn btn-ghost px-4"
                     onClick={() => {
                       setShapeId(solid.shapeId)
-                      setParams({ ...solid.params })
+                      setParams({ ...(solid.params ?? {}) })
                     }}
                   >
                     استخدام {solid.caption}

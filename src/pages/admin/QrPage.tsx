@@ -49,7 +49,7 @@ export default function QrPage() {
       <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {qr.data.students.map((student) => (
           <article key={student.id} className="rounded-2xl border border-dashed border-slate-300 bg-white p-4 text-center">
-            <img src={student.qr} alt={`رمز ${student.code}`} className="mx-auto h-32 w-32" />
+            <img src={student.qr} alt={`رمز ${student.code}`} className="student-qr mx-auto h-48 w-48" />
             <p className="mt-3 tracking-wider">{student.code}</p>
             <p className="text-sm text-slate-500">{student.groupCode}</p>
           </article>

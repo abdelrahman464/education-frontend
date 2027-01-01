@@ -32,11 +32,11 @@ export default function SolidViewer({ solids, quizMode, visibleLabels, compact, 
   const [index, setIndex] = useState(0)
   const solid = solids[index] ?? solids[0]
   const shape = getShape(solid.shapeId)
-  const [params, setParams] = useState<ShapeParams>({ ...shape.defaults, ...solid.params })
+  const [params, setParams] = useState<ShapeParams>({ ...shape.defaults, ...(solid.params ?? {}) })
   const [activeSolid, setActiveSolid] = useState(`${solid.shapeId}:${solid.caption}`)
   const solidKey = `${solid.shapeId}:${solid.caption}`
   const viewParams = useMemo(
-    () => (solidKey === activeSolid ? params : { ...shape.defaults, ...solid.params }),
+    () => (solidKey === activeSolid ? params : { ...shape.defaults, ...(solid.params ?? {}) }),
     [activeSolid, params, shape.defaults, solid.params, solidKey],
   )
   const metrics = useMemo(() => shape.compute(viewParams), [viewParams, shape])
